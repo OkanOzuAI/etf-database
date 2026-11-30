@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-30T10:05:02Z",
+  "updated_at": "2026-11-30T10:35:48Z",
   "params": {
     "years": 10,
     "tefas_months": 60,
@@ -34,8 +34,8 @@
         "ALL": 286.99
       },
       "strategy": {
-        "final_value": 22703.99,
-        "profit": 12703.99,
+        "final_value": 22703.97,
+        "profit": 12703.97,
         "total_return_pct": 127.04,
         "cagr_pct": 8.55,
         "volatility_pct": 15.36,
@@ -79,8 +79,8 @@
         "ALL": 492.87
       },
       "strategy": {
-        "final_value": 40917.5,
-        "profit": 30917.5,
+        "final_value": 40917.51,
+        "profit": 30917.51,
         "total_return_pct": 309.18,
         "cagr_pct": 15.15,
         "volatility_pct": 19.85,
@@ -124,8 +124,8 @@
         "ALL": 220.69
       },
       "strategy": {
-        "final_value": 14742.34,
-        "profit": 4742.34,
+        "final_value": 14742.35,
+        "profit": 4742.35,
         "total_return_pct": 47.42,
         "cagr_pct": 3.96,
         "volatility_pct": 15.1,
@@ -134,8 +134,8 @@
         "trades": 9
       },
       "buy_hold": {
-        "final_value": 32036.97,
-        "profit": 22036.97,
+        "final_value": 32036.96,
+        "profit": 22036.96,
         "total_return_pct": 220.37,
         "cagr_pct": 12.36,
         "volatility_pct": 17.69,
@@ -214,8 +214,8 @@
         "ALL": 137.65
       },
       "strategy": {
-        "final_value": 12708.86,
-        "profit": 2708.86,
+        "final_value": 12708.85,
+        "profit": 2708.85,
         "total_return_pct": 27.09,
         "cagr_pct": 2.43,
         "volatility_pct": 13.44,
@@ -259,8 +259,8 @@
         "ALL": 103.76
       },
       "strategy": {
-        "final_value": 10301.51,
-        "profit": 301.51,
+        "final_value": 10301.5,
+        "profit": 301.5,
         "total_return_pct": 3.02,
         "cagr_pct": 0.3,
         "volatility_pct": 16.8,
@@ -439,8 +439,8 @@
         "ALL": -9.72
       },
       "strategy": {
-        "final_value": 10056.14,
-        "profit": 56.14,
+        "final_value": 10056.12,
+        "profit": 56.12,
         "total_return_pct": 0.56,
         "cagr_pct": 0.06,
         "volatility_pct": 10.03,
