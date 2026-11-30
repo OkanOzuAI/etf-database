@@ -201,10 +201,82 @@ export type Validation = {
   };
 };
 
+// ---- decision.json (the weekly decision: BUY, SELL or HOLD for every fund, scripts/decide.py) ----
+
+export type Action = "BUY" | "SELL" | "HOLD" | "-";
+
+export type DecisionRow = {
+  symbol: string;
+  name: string;
+  type: string;
+  market: string;
+  currency: string;
+  current: number; // weight now, from the announced decisions moved by the prices (%)
+  target: number; // weight of ALLOCATE (%)
+  action: Action;
+  weight: number; // weight after this week's trades: the announced weight (%)
+  uptrend: boolean;
+  volatility: number;
+};
+
+export type Decision = {
+  updated_at: string;
+  decision_day: string;
+  version: string;
+  hold_band: number; // a rate: 0.02 = 2 percentage points (0 = version 1.0)
+  data_until: Record<string, string>;
+  usdtry: number;
+  current_cash: number; // cash now (%)
+  rows: DecisionRow[];
+  totals: MarketTotals; // market totals after the trades (%)
+  cash: number; // cash after the trades (%)
+};
+
+// ---- live.json (the live competition, scripts/live.py) ----
+
+export type LiveAnnouncement = {
+  decision_day: string;
+  submitted_at: string; // when it was first published (UTC)
+  algorithm_version: string;
+  market_totals: MarketTotals;
+  cash: Record<string, number>; // cash by currency (%)
+  holdings: number;
+  changes: string[];
+};
+
+// One competition week: the return of every portfolio (%), keyed by its name
+export type LiveWeek = {
+  decision_day: string;
+  orders_on: string;
+  until: string;
+  historical_percentile: number; // where the strategy's week lies among the historical weeks (0-100)
+  [portfolio: string]: string | number;
+};
+
+export type Live = {
+  updated_at: string;
+  first_decision: string;
+  announcements: LiveAnnouncement[];
+  metrics: Record<string, ValidationMetrics>;
+  values: Record<string, Record<string, number>>; // daily value of each portfolio: name -> date -> lira
+  weeks: LiveWeek[];
+  contributions: Record<string, Record<string, number>>; // gain split by market, currency and costs (lira)
+  historical_reference: Record<
+    string,
+    {
+      weeks: number;
+      mean_weekly_return_pct: number;
+      std_weekly_return_pct: number;
+      lowest_weekly_return_pct: number;
+      highest_weekly_return_pct: number;
+    }
+  >;
+};
+
 // ---- Page ----
 
-// The six views of the page
-export type View = "portfolio" | "validation" | "overview" | "compare" | "details" | "method";
+// The seven views of the page
+export type View = "portfolio" | "live" | "validation" | "overview" | "compare" | "details" | "method";
 
 // Which portfolio the Compare view shows. The names are also the field names in the JSON.
 export type Mode = "buy_hold" | "strategy";

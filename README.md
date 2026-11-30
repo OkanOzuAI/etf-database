@@ -4,13 +4,15 @@ A course project for DS588 Data Science Algorithms. It is a Python tool that bui
 
 **Live site:** https://etf-database.vercel.app
 
-This repository covers the first three phases of the project:
+This repository covers these phases of the project:
 
 - **Phase 1, data collection and preparation:** a reproducible pipeline for 20 instruments and the USD/TRY exchange rate, a documented dataset and a data dictionary.
 - **Phase 2, algorithm design using price action:** an algorithm that turns prices into portfolio weights, with pseudocode, documented rules and a computational analysis.
 - **Phase 3, historical validation against benchmarks:** a simulation with trading costs, settlement days and exchange rates, a comparison with two equal-weight benchmarks, a rolling validation, parameter sensitivity and a discussion of the weaknesses.
 
-The later phases (extra information, weekly competition) are not part of this version.
+- **Phase 5, live competition:** weekly decisions published on the site and archived as they were published, a change log, the archived starting algorithm next to the current one, and live results against the benchmarks ([`docs/competition.md`](docs/competition.md)).
+
+Phase 4 (extension with information other than prices) is not part of this version yet.
 
 ## Where to find each part
 
@@ -25,6 +27,10 @@ The later phases (extra information, weekly competition) are not part of this ve
 | Reproducible historical comparisons (Phase 3) | [`scripts/simulate.py`](scripts/simulate.py), [`scripts/validation.py`](scripts/validation.py); results in [`docs/validation.md`](docs/validation.md) sections 2 to 4 and `public/data/validation.json` |
 | Parameter sensitivity results | [`docs/validation.md`](docs/validation.md) section 5; notebook `validation.ipynb` section 5 |
 | Critical discussion of weaknesses and improvements | [`docs/validation.md`](docs/validation.md) section 6 |
+| Weekly announcements, as first published | [`archive/announcements/`](archive/announcements/README.md), with the prices of each decision in `archive/data/` |
+| Archived algorithm versions and change log | git tag `v1.0`; [`docs/competition.md`](docs/competition.md) sections 2 and 3 |
+| Live results, starting algorithm against the current one | [`scripts/live.py`](scripts/live.py), `public/data/live.json`, the Live view of the site |
+| Reproducing a weekly allocation | [`scripts/reproduce.py`](scripts/reproduce.py) and [`docs/competition.md`](docs/competition.md) section 5 |
 | Everything step by step, with code and results | [`notebook/analysis.ipynb`](notebook/analysis.ipynb) (Phases 1 and 2), [`notebook/validation.ipynb`](notebook/validation.ipynb) (Phase 3) |
 
 ## Investment universe
@@ -66,8 +72,12 @@ The list is in `scripts/config.py`. For a Turkish fund the symbol is its TEFAS f
 | `scripts/backtest.py` | Step 3: returns and a test of the trend signal on every instrument alone → `public/data/<SYMBOL>.json`, `summary.json` |
 | `scripts/portfolio.py` | Step 4: weekly portfolio weights → `public/data/portfolio.json` |
 | `scripts/simulate.py` | Simulation of a portfolio in lira: orders, fill prices, settlement days, costs, exchange rate (used by step 5) |
-| `scripts/validation.py` | Step 5: strategy against two benchmarks, rolling validation, sensitivity → `public/data/validation.json` |
-| `run_all.py` | Runs the five steps in order |
+| `scripts/decide.py` | Step 5: BUY, SELL or HOLD for every fund (current weight against target) → `public/data/decision.json` |
+| `scripts/validation.py` | Step 6: strategy against two benchmarks, rolling validation, sensitivity → `public/data/validation.json` |
+| `scripts/announce.py` | Step 7: archives each new weekly decision and its prices → `archive/` |
+| `scripts/live.py` | Step 8: live competition results → `public/data/live.json` |
+| `scripts/reproduce.py` | Computes an announced decision again from its archived prices |
+| `run_all.py` | Runs the eight steps in order |
 | `scripts/describe_data.py` | Writes the instrument table `docs/instruments.csv` |
 | `scripts/runtime_test.py` | Measures the runtime of the algorithm for growing inputs |
 | `docs/` | Data dictionary, instrument table, portfolio rules, validation report |
@@ -159,9 +169,10 @@ The method, all tables and the discussion of the weaknesses are in [`docs/valida
 
 ## The dashboard
 
-The site has six views:
+The site has seven views:
 
-- **Portfolio:** the last weekly decision: the target weight of every fund, the total of each market and the cash, and how the market shares changed over time.
+- **Portfolio:** the last weekly decision: for every fund its current weight, target, action (BUY, SELL or HOLD) and the announced weight after the trades; the target weight of every fund; the total of each market and the cash; and how the market shares changed over time.
+- **Live:** the live competition: the announced decisions against the two benchmarks and the archived starting algorithm, week by week, where the gain or loss came from, and the list of weekly announcements.
 - **Validation:** the historical validation of Phase 3: the value of the strategy and of the two benchmarks after costs, the results over the whole period, the rolling validation, the parameter sensitivity, the checks and the known weaknesses.
 - **Funds:** one table with all instruments: last price, trailing returns, the test of the trend signal against Buy & Hold and the current signal label.
 - **Compare:** pick up to five instruments and see them on the same chart. Every line starts at 100 on the first day of the selected date range.
@@ -181,7 +192,7 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-`run_all.py` downloads the data, cleans it, tests the signal on every instrument, computes the portfolio weights, compares the portfolio with the benchmarks and writes the JSON files again. It takes two to three minutes, most of it waiting between TEFAS requests. The steps can also be run one by one: `python scripts/fetch_data.py`, `python scripts/clean_data.py`, `python scripts/backtest.py`, `python scripts/portfolio.py`, `python scripts/validation.py`.
+`run_all.py` downloads the data, cleans it, tests the signal on every instrument, computes the target weights, decides what to buy, sell or hold, compares the portfolio with the benchmarks, archives a new weekly announcement and computes the live results, and writes the JSON files again. It takes two to three minutes, most of it waiting between TEFAS requests. The steps can also be run one by one: `python scripts/fetch_data.py`, `python scripts/clean_data.py`, `python scripts/backtest.py`, `python scripts/portfolio.py`, `python scripts/decide.py`, `python scripts/validation.py`, `python scripts/announce.py`, `python scripts/live.py`.
 
 ```bash
 python scripts/describe_data.py   # writes docs/instruments.csv again
@@ -206,7 +217,7 @@ The page opens at `http://localhost:3000`. For the production version run `npm r
 
 ## Automatic update
 
-`.github/workflows/update-data.yml` runs `python run_all.py` every day at 01:30 UTC and commits the changed JSON files. The repository is connected to Vercel, so every commit publishes the site again. If anything cannot be downloaded, `run_all.py` ends with an error code and nothing is committed that day, so the site keeps the data of the day before.
+`.github/workflows/update-data.yml` runs `python run_all.py` every day at 01:30 UTC and commits the changed JSON files and, after a Friday, the new weekly announcement in `archive/`. The repository is connected to Vercel, so every commit publishes the site again. If anything cannot be downloaded, `run_all.py` ends with an error code and nothing is committed that day, so the site keeps the data of the day before.
 
 From GitHub's servers a TEFAS request that comes soon after another one gets no answer. So the workflow waits about two minutes between TEFAS requests (the setting `TEFAS_SLEEP_SECONDS`), and one run takes about 25 minutes. If TEFAS still drops a request, the script waits just as long before it tries again, and a fund that still fails is tried once more at the end of the download. On a home connection the normal pause of 11 seconds is enough.
 
@@ -267,11 +278,14 @@ The methods are well known; the code that implements them is our own. These are 
 | Method | Where it is used | Source |
 |---|---|---|
 | Trend rule with two moving averages | trend signal (`backtest.add_signals`, `portfolio.compute_signals`) | Brock, W., Lakonishok, J. and LeBaron, B. (1992). Simple Technical Trading Rules and the Stochastic Properties of Stock Returns. *The Journal of Finance*, 47(5), 1731–1764. Faber, M. T. (2007). A Quantitative Approach to Tactical Asset Allocation. *The Journal of Wealth Management*, 9(4), 69–79. |
+| A trend as a prediction of the next returns (time-series momentum) | why a fund in an uptrend gets a weight (`docs/portfolio_rules.md`, section 1) | Moskowitz, T. J., Ooi, Y. H. and Pedersen, L. H. (2012). Time Series Momentum. *Journal of Financial Economics*, 104(2), 228–250. |
+| Mean-variance optimization | why the weights are 1 / volatility (`docs/portfolio_rules.md`, section 1) | Markowitz, H. (1952). Portfolio Selection. *The Journal of Finance*, 7(1), 77–91. |
 | Weights in proportion to 1 / volatility | allocation (`portfolio.allocate`) | Maillard, S., Roncalli, T. and Teïletche, J. (2010). The Properties of Equally Weighted Risk Contribution Portfolios. *The Journal of Portfolio Management*, 36(4), 60–70 (1 / volatility is the special case without correlations). |
 | Equal weights (1/N) as a benchmark | benchmarks (`validation.equal_weights`) | DeMiguel, V., Garlappi, L. and Uppal, R. (2009). Optimal Versus Naive Diversification: How Inefficient Is the 1/N Portfolio Strategy? *The Review of Financial Studies*, 22(5), 1915–1953. |
 | Rolling (walk-forward) validation in time order | `validation.walk_forward` | Pardo, R. (2008). *The Evaluation and Optimization of Trading Strategies* (2nd ed.). Wiley. Hyndman, R. J. and Athanasopoulos, G. (2021). *Forecasting: Principles and Practice* (3rd ed.), section 5.10, Time series cross-validation. OTexts. https://otexts.com/fpp3/tscv.html |
 | Why choosing settings on past results can mislead | discussion in `docs/validation.md`, section 6 | Bailey, D. H., Borwein, J. M., López de Prado, M. and Zhu, Q. J. (2014). Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample Performance. *Notices of the American Mathematical Society*, 61(5), 458–471. |
 | Sharpe ratio | `backtest.compute_metrics`, `simulate.metrics` | Sharpe, W. F. (1994). The Sharpe Ratio. *The Journal of Portfolio Management*, 21(1), 49–58. |
+| Trading only outside a band around the target when trades cost money | hold rule (`portfolio.trade_or_hold`, version 1.1) | Constantinides, G. M. (1986). Capital Market Equilibrium with Transaction Costs. *Journal of Political Economy*, 94(4), 842–862. Leland, H. E. (2000). Optimal Portfolio Implementation with Transactions Costs and Capital Gains Taxes. Working paper, Haas School of Business, University of California, Berkeley. |
 
 The data sources (Yahoo Finance, TEFAS) and the sources for the trading and settlement rules (U.S. Securities and Exchange Commission, Borsa Istanbul, TEFAS and KAP fund documents) are listed in [`docs/data_dictionary.md`](docs/data_dictionary.md).
 

@@ -2,9 +2,10 @@ import type { View } from "@/lib/types";
 import AdviceNote from "./AdviceNote";
 import Segmented from "./Segmented";
 
-// ---- The six views and their tab names ----
+// ---- The seven views and their tab names ----
 const VIEWS: { value: View; label: string }[] = [
   { value: "portfolio", label: "Portfolio" },
+  { value: "live", label: "Live" },
   { value: "validation", label: "Validation" },
   { value: "overview", label: "Funds" },
   { value: "compare", label: "Compare" },
@@ -48,7 +49,7 @@ export default function TopBar({ view, onChange }: Props) {
           <AdviceNote />
         </div>
 
-        {/* ---- View tabs: on a phone they get their own full width, in two rows of three ---- */}
+        {/* ---- View tabs: on a phone they get their own full width, in two rows ---- */}
         <nav aria-label="Views" className="order-3 w-full sm:order-2 sm:w-auto">
           <Segmented label="View" options={VIEWS} value={view} onChange={onChange} phoneRows />
         </nav>

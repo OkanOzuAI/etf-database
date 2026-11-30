@@ -61,7 +61,8 @@ def weekly_returns(results, decision_days, data):
             first = before.iloc[-1] if len(before) else config.INITIAL_CAPITAL  # before the first orders: all cash
             last = value.loc[: end - pd.Timedelta(days=1)].iloc[-1] if end is not None else value.iloc[-1]
             row[name] = round(float((last / first - 1) * 100), 2)
-        row["until"] = (end - pd.Timedelta(days=1) if end is not None else value.index[-1]).strftime("%Y-%m-%d")
+        last_day = value.loc[: end - pd.Timedelta(days=1)].index[-1] if end is not None else value.index[-1]
+        row["until"] = last_day.strftime("%Y-%m-%d")  # the last day with a value in this week
         weeks.append(row)
     return weeks
 

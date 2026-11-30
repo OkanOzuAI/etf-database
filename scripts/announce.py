@@ -2,8 +2,11 @@
 
 Every weekly decision is published on the site the morning after the Friday it was made.
 This script keeps a copy of each decision as it was first announced, in archive/announcements/:
-one JSON file and one Markdown file per decision day. A file that exists is never written
-again, so an earlier announcement can never be changed by later data or code.
+one JSON file and one Markdown file per decision day. It also keeps the prices the decision
+was made with, in archive/data/<decision day>/ (one CSV per instrument, in the format of
+data/clean), so the decision can be computed again later (scripts/reproduce.py). A file that
+exists is never written again, so an earlier announcement can never be changed by later data
+or code.
 
 python announce.py             archive the decision in public/data/portfolio.json (daily update)
 python announce.py --backfill  archive the decisions already published, from the git history
@@ -17,6 +20,7 @@ import pandas as pd
 import config
 
 ARCHIVE_DIR = config.ROOT / "archive" / "announcements"
+DATA_DIR = config.ROOT / "archive" / "data"
 PORTFOLIO_FILE = "public/data/portfolio.json"
 CASH = "CASH"
 
@@ -173,6 +177,27 @@ def save(item):
     return True
 
 
+def save_data(decision_day, prices):
+    """Keeps the prices of a decision: one CSV per instrument with the columns date and adj_close.
+
+    prices is {name: price series}. Nothing is written if the folder of this day exists.
+    """
+    folder = DATA_DIR / decision_day
+    if folder.exists():
+        return
+    folder.mkdir(parents=True)
+    for name, price in prices.items():
+        pd.DataFrame({"date": price.index.strftime("%Y-%m-%d"), "adj_close": price.to_numpy()}).to_csv(
+            folder / f"{name}.csv", index=False
+        )
+
+
+def current_data():
+    """The adjusted closing prices of every instrument and of the exchange rate, as downloaded now."""
+    names = list(config.SYMBOLS) + [config.FX_NAME]
+    return {name: pd.read_csv(config.CLEAN_DIR / f"{name}.csv", index_col="date", parse_dates=True)["adj_close"] for name in names}
+
+
 def load_all():
     """All archived announcements, oldest first."""
     return [json.loads(path.read_text()) for path in sorted(ARCHIVE_DIR.glob("*.json"))]
@@ -203,11 +228,28 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], cwd=config.ROOT, capture_output=True, text=True, check=True).stdout
 
 
+def data_from_git(commit, decision_day):
+    """Prices of a published decision, from the files of the site at that commit.
+
+    The site keeps the daily price (adjusted close, 6 decimals) of every instrument in
+    public/data/<SYMBOL>.json. The exchange rate is not in these files; it is only used to
+    report the rate of the decision day, not to decide, so it is taken from the current download.
+    """
+    prices = {}
+    for symbol in config.SYMBOLS:
+        rows = json.loads(git("show", f"{commit}:public/data/{symbol}.json"))["daily"]
+        prices[symbol] = pd.Series({pd.Timestamp(row["date"]): row["price"] for row in rows})
+    rate = current_data()[config.FX_NAME]
+    prices[config.FX_NAME] = rate.loc[: pd.Timestamp(decision_day) + pd.Timedelta(days=1)]
+    return prices
+
+
 def backfill():
     """Archives every competition decision that was already published, from the git history.
 
     For every decision day the first commit whose portfolio.json has that decision is used:
-    the decision exactly as it was first published, with the time of that commit.
+    the decision exactly as it was first published, with the time of that commit, and the
+    prices of that commit.
     """
     for line in git("log", "--reverse", "--format=%H %cI", "--", PORTFOLIO_FILE).split("\n"):
         if not line:
@@ -219,6 +261,7 @@ def backfill():
         submitted = pd.Timestamp(when).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
         if save(announcement(portfolio, submitted, commit)):
             print(f"  archived the decision of {portfolio['decision_day']} (published {submitted}, commit {commit[:7]})")
+        save_data(portfolio["decision_day"], data_from_git(commit, portfolio["decision_day"]))
 
 
 def main():
@@ -230,7 +273,8 @@ def main():
     if portfolio["decision_day"] >= config.COMPETITION_FIRST_DECISION and save(
         announcement(portfolio, portfolio["updated_at"], decision=decision)
     ):
-        print(f"  archived the decision of {portfolio['decision_day']}")
+        save_data(portfolio["decision_day"], current_data())
+        print(f"  archived the decision of {portfolio['decision_day']} and its prices")
     write_index()
 
 

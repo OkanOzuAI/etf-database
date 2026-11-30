@@ -1,6 +1,7 @@
 import { formatDate, formatDateTime, formatNumber, formatPercent, formatRate } from "@/lib/format";
-import type { Holding, Portfolio, View } from "@/lib/types";
+import type { Decision, Holding, Portfolio, View } from "@/lib/types";
 import Card from "./Card";
+import DecisionTable from "./DecisionTable";
 import StatTile from "./StatTile";
 import { ColorKey, HeadCell, Table, ValueCell } from "./TableParts";
 import WeightsChart from "./WeightsChart";
@@ -16,20 +17,21 @@ const HEAD = "px-2.5 py-2 text-xs font-medium whitespace-nowrap text-ink-2"; // 
 
 type Props = {
   portfolio: Portfolio;
+  decision: Decision; // the trades of the last decision and the announced weights
   onOpenSymbol: (symbol: string) => void; // a fund was selected: open its Details view
   onOpenView: (view: View) => void;
 };
 
-// Portfolio view: the last weekly decision (target weight of every fund), the share of
-// each market and of cash, and how these shares changed over time.
-export default function PortfolioView({ portfolio, onOpenSymbol, onOpenView }: Props) {
+// Portfolio view: the last weekly decision (trades and announced weights, target weight of
+// every fund), the share of each market and of cash, and how these shares changed over time.
+export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpenView }: Props) {
   const { holdings, settings, totals } = portfolio;
   const maxWeight = settings.max_weight * 100; // the cap in percent: a full weight bar
 
   // ---- Markets in data order, each with its colour ----
   const marketNames = [...new Set(holdings.map((item) => item.market))];
   const markets: Part[] = marketNames.map((name, i) => ({ key: name, label: name, color: MARKET_COLORS[i] }));
-  const held = holdings.filter((item) => item.weight > 0);
+  const held = decision.rows.filter((row) => row.weight > 0); // funds in the announced portfolio
 
   return (
     <div className="space-y-6">
@@ -44,7 +46,7 @@ export default function PortfolioView({ portfolio, onOpenSymbol, onOpenView }: P
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
           <span>Decision day: {formatDate(portfolio.decision_day)}</span>
           <span>Applies from the next trading day</span>
-          <span>Algorithm version {portfolio.version}</span>
+          <span>Algorithm version {decision.version}</span>
           <span>Last update: {formatDateTime(portfolio.updated_at)}</span>
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -54,6 +56,13 @@ export default function PortfolioView({ portfolio, onOpenSymbol, onOpenView }: P
             className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-page transition-opacity hover:opacity-90"
           >
             See the funds
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenView("live")}
+            className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold transition-colors hover:bg-hover"
+          >
+            Live competition
           </button>
           <button
             type="button"
@@ -72,18 +81,18 @@ export default function PortfolioView({ portfolio, onOpenSymbol, onOpenView }: P
         </div>
       </header>
 
-      {/* ---- Summary tiles: one per market, cash and the number of holdings ---- */}
+      {/* ---- Summary tiles: the announced weights of each market and of cash, and the number of holdings ---- */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {markets.map((market) => (
           <StatTile
             key={market.key}
             label={market.label}
             color={market.color}
-            value={formatPercent(totals[market.key])}
+            value={formatPercent(decision.totals[market.key])}
             note={`${held.filter((item) => item.market === market.key).length} of ${holdings.filter((item) => item.market === market.key).length} funds held · prices until ${formatDate(portfolio.data_until[market.key])}`}
           />
         ))}
-        <StatTile label="Cash" color={CASH.color} value={formatPercent(portfolio.cash)} note="held in Turkish lira" />
+        <StatTile label="Cash" color={CASH.color} value={formatPercent(decision.cash)} note="held in Turkish lira" />
         <StatTile
           label="Holdings"
           value={`${held.length} of ${holdings.length}`}
@@ -91,10 +100,13 @@ export default function PortfolioView({ portfolio, onOpenSymbol, onOpenView }: P
         />
       </div>
 
-      {/* ---- The decision: target weight of every fund ---- */}
+      {/* ---- The trades of the decision: BUY, SELL or HOLD for every fund ---- */}
+      <DecisionTable decision={decision} colors={Object.fromEntries(markets.map((market) => [market.key, market.color]))} />
+
+      {/* ---- The targets of the algorithm for every fund ---- */}
       <Card
         title={`Target weights from ${formatDate(portfolio.decision_day)}`}
-        description="Every fund of the investment universe, by market. A fund in a downtrend gets no weight, unless it is needed to keep its market at the minimum. Select a fund to open its details."
+        description="The weight the algorithm wants for every fund of the investment universe, by market. A fund in a downtrend gets no weight, unless it is needed to keep its market at the minimum. Select a fund to open its details."
       >
         <Table>
           <thead>

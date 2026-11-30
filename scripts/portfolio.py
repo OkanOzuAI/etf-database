@@ -198,10 +198,14 @@ def market_totals(weights, market=MARKETS):
 
 def round_to_total(points, total):
     """Rounds every value down to a whole number. The few units that are left over go
-    to the values that lost the most by rounding down, so the result adds up to `total`."""
+    to the values that lost the most by rounding down, so the result adds up to `total`.
+
+    Equal values (for example funds at the volatility floor) lose the same amount; then the
+    units go to them in the order of the list, so every run gives the same result."""
     whole = np.floor(points + TOLERANCE)
     left_over = int(round(total - whole.sum()))
-    lost_most = (points - whole).sort_values(ascending=False).index[:left_over]
+    lost = (points - whole).round(9)  # tiny differences from floating point count as equal
+    lost_most = lost.sort_values(ascending=False, kind="stable").index[:left_over]
     whole[lost_most] += 1
     return whole
 

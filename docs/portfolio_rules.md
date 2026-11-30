@@ -33,13 +33,21 @@ This file describes the price-only algorithm of Phase 2: the rules of the portfo
 
 **The exchange rate is not a signal.** In Phase 2 only price signals are allowed. Every signal is computed from the instrument's own prices in its own currency. The USD/TRY rate is used only to value US holdings in lira.
 
+**Why these rules: a prediction and an optimization.** The two signals are predictions, and the weights are the best portfolio under these predictions.
+
+- *Prediction of the direction.* A price whose 50-day average is above its 200-day average has been rising for months. Such trends tend to continue for some weeks ("time-series momentum", Moskowitz, Ooi and Pedersen, 2012). So a fund in an uptrend is predicted to earn a positive return next week, and a fund in a downtrend is predicted to earn nothing.
+- *Prediction of the risk.* The volatility of the last 63 days is a good prediction of the volatility of the next weeks, because calm and turbulent periods last.
+- *Optimization.* Mean-variance optimization chooses the weights that give the highest expected return for the risk taken. If the correlations between the funds are left out, the best weight of a fund is in proportion to expected return / variance = μ / σ². If every fund in an uptrend is predicted to have the same return per unit of risk (the same Sharpe ratio s, so μ = s · σ), this becomes s · σ / σ² = s / σ: **the weight is in proportion to 1 / volatility**, exactly step 2 of `ALLOCATE`. A fund in a downtrend has μ = 0, so its weight is 0. The limits (20% per fund, 20% per market) are the constraints of this optimization.
+
+**When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **held**; otherwise it is **bought or sold** to its target. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
+
 ## 2. Weekly decision procedure
 
 1. On Saturday, after 03:00 Istanbul time (00:00 UTC), download and clean the prices (`python run_all.py`). The script only takes days that have ended in UTC, so a run on Friday evening does not have Friday's prices yet. The automatic update on GitHub does this at 01:30 UTC.
 2. For every instrument compute the two signals from its prices up to Friday.
-3. Run `ALLOCATE` (below). The result is one weight per instrument and a cash weight; together they are 100%.
-4. Report the weights, the total of each market and the cash (`public/data/portfolio.json` and the Portfolio page of the dashboard).
-5. The weights are the target for the following week. Nothing is changed before the next Friday.
+3. Run `ALLOCATE` (below). The result is one target weight per instrument and a cash weight; together they are 100% (`public/data/portfolio.json`).
+4. Run `TRADE_OR_HOLD` (below, version 1.1): compare every target with the current weight and decide BUY, SELL or HOLD (`scripts/decide.py`, `public/data/decision.json`).
+5. Announce the weights after the trades, the total of each market and the cash (the Portfolio page of the dashboard and `archive/announcements/`). The orders are given on the next trading day. Nothing is changed before the next Friday.
 
 ## 3. Pseudocode
 
@@ -92,6 +100,24 @@ CAP(w):
         for i in free:  w[i] = w[i] + excess * w[i] / sum(w[j] for j in free)
 
 
+TRADE_OR_HOLD(target, current):                       # version 1.1, BAND = 2 percentage points
+    for each instrument i:
+        trade[i] = |target[i] - current[i]| >= BAND
+                   or (target[i] = 0 and current[i] > 0)    # trend ended: sell all
+                   or (current[i] = 0 and target[i] > 0)    # new: buy the target
+                   or current[i] > MAX_WEIGHT                # above the limit
+    for each market m:
+        if sum over i in m of (target[i] if trade[i] else current[i]) < MIN_MARKET_WEIGHT:
+            trade[i] = true for every i in m                # the whole market goes to its targets
+    for each instrument i:
+        new[i] = target[i] if trade[i] else current[i]
+        action[i] = BUY if new[i] > current[i], SELL if new[i] < current[i], else HOLD
+    if sum(new) > 1:                                       # held funds above their targets use money
+        make every BUY smaller in the same proportion until sum(new) = 1
+    cash = 1 - sum(new)
+    return new, action, cash
+
+
 FILL(w, m, need):
     order = instruments of m: first those in an uptrend, then the others;
             inside each group from the lowest to the highest volatility
@@ -119,7 +145,8 @@ Let `n` be the number of instruments, `T` the number of days in the price histor
 | `CAP` | O(n) | One pass looks at every weight once. Every pass puts at least one more instrument at the cap, and at most 1 / MAX_WEIGHT = 5 instruments fit at the cap, so there are at most 6 passes. |
 | `FILL` | O(n log n) | The instruments of the market are sorted once. It only runs when a market is below its minimum. |
 | `ALLOCATE` (one decision) | O(n log n) | Steps 1, 2 and 5 look at every instrument once; step 3 is `CAP`; step 4 is `FILL`. |
-| All decisions | O(D · n log n) | `ALLOCATE` is called once per week. |
+| `TRADE_OR_HOLD` (one decision) | O(n) | Every instrument is compared with its target once, and every market total is added up once. |
+| All decisions | O(D · n log n) | `ALLOCATE` and `TRADE_OR_HOLD` are called once per week. |
 | Whole algorithm | O(n · T + D · n log n) | signals + decisions |
 
 Memory: O(n · T), the table of prices and the two tables of signals.
@@ -151,4 +178,4 @@ These results match the table in section 4: the algorithm is close to linear in 
 - Volatility is measured in the instrument's own currency. For an investor who counts in lira, a US ETF also carries the risk of the exchange rate, which this version does not see.
 - A Turkish price is one trading day older than its date (see the data dictionary, section 5). On Friday the signals of the Turkish funds know the market until Thursday.
 - The rules use fixed settings (50, 200, 63 days; 20%; 10%). Phase 3 tested how sensitive the results are to them ([`validation.md`](validation.md), section 5).
-- This algorithm only produces target weights. Trading costs, settlement days and the gap between a decision and its execution are simulated in the historical validation of Phase 3 ([`validation.md`](validation.md), section 1).
+- `ALLOCATE` only produces target weights. Trading costs, settlement days and the gap between a decision and its execution are simulated in the historical validation of Phase 3 ([`validation.md`](validation.md), section 1). Since version 1.1 the weekly decision also looks at the current weights (`TRADE_OR_HOLD`).

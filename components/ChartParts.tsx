@@ -99,11 +99,11 @@ export function trianglePath(cx: number, cy: number, half: number, up: boolean):
 type LegendItem = {
   label: string;
   color: string;
-  shape?: "bar" | "up" | "down"; // a bar, an up triangle (buy) or a down triangle (sell); a line if left out
+  shape?: "bar" | "up" | "down" | "dash"; // a bar, an up or down triangle (buy, sell), a dashed line; a line if left out
 };
 
 // Shows the colour and the name of every series above the chart.
-// The symbol has the shape of the mark in the chart: a short line, a small bar or a triangle.
+// The symbol has the shape of the mark in the chart: a short line, a dashed line, a small bar or a triangle.
 export function Legend({ items }: { items: LegendItem[] }) {
   return (
     <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
@@ -116,6 +116,9 @@ export function Legend({ items }: { items: LegendItem[] }) {
             )}
             {!item.shape && (
               <line x1="1" y1="6" x2="15" y2="6" stroke={item.color} strokeWidth="2" strokeLinecap="round" />
+            )}
+            {item.shape === "dash" && (
+              <line x1="1" y1="6" x2="15" y2="6" stroke={item.color} strokeWidth="2" strokeDasharray="4 3" />
             )}
           </svg>
           {item.label}

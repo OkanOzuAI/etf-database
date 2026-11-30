@@ -8,19 +8,30 @@ export type Series = {
   key: string;
   label: string;
   color: string;
+  dashed?: boolean; // a dashed line, for a line that can lie on top of another one
 };
 
 type Props = {
   values: Record<string, Record<string, number>>; // weekly value of each portfolio: name -> date -> lira
   series: Series[];
   capital: number; // starting capital (lira)
+  title?: string;
+  description?: string;
+  dateLabel?: string; // first words of the tooltip title
 };
 
 // One row of the chart: a Friday and the value of every portfolio on that day
 type Row = { date: string } & Record<string, number | string>;
 
 // Line chart: the value of the strategy and of the benchmarks after costs, one point per week.
-export default function ValueChart({ values, series, capital }: Props) {
+export default function ValueChart({
+  values,
+  series,
+  capital,
+  title = `Value of ${formatMoney(capital, "TRY", 0)}`,
+  description = "Value of each portfolio after all costs, in Turkish lira, at the end of every week. All three start with the same capital on the same day.",
+  dateLabel = "Week ending",
+}: Props) {
   // ---- Rows: the dates of the first portfolio; the other portfolios have the same dates ----
   const dates = Object.keys(values[series[0].key]);
   const rows: Row[] = dates.map((date) => {
@@ -34,11 +45,10 @@ export default function ValueChart({ values, series, capital }: Props) {
   const xAxis = dateTicks(dates);
 
   return (
-    <Card
-      title={`Value of ${formatMoney(capital, "TRY", 0)}`}
-      description="Value of each portfolio after all costs, in Turkish lira, at the end of every week. All three start with the same capital on the same day."
-    >
-      <Legend items={series.map((item) => ({ label: item.label, color: item.color }))} />
+    <Card title={title} description={description}>
+      <Legend
+        items={series.map((item) => ({ label: item.label, color: item.color, shape: item.dashed ? "dash" : undefined }))}
+      />
 
       <LineChart
         responsive
@@ -76,7 +86,7 @@ export default function ValueChart({ values, series, capital }: Props) {
             const row: Row = payload[0].payload;
             return (
               <TooltipBox
-                title={`Week ending ${formatDate(row.date)}`}
+                title={`${dateLabel} ${formatDate(row.date)}`}
                 rows={series.map((item) => ({
                   label: item.label,
                   color: item.color,
@@ -95,6 +105,7 @@ export default function ValueChart({ values, series, capital }: Props) {
             name={item.label}
             stroke={item.color}
             strokeWidth={2}
+            strokeDasharray={item.dashed ? "6 4" : undefined}
             strokeLinejoin="round"
             dot={false}
             activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }}
