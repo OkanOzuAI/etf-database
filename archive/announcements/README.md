@@ -1,0 +1,9 @@
+# Weekly announcements
+
+Each file is the weekly decision as it was first published on the site. Files are never changed afterwards.
+
+| Decision day | Published (UTC) | Version | Türkiye | United States | Cash | Holdings |
+|---|---|---|---:|---:|---:|---:|
+| [2026-11-13](2026-11-13.md) | 2026-11-14T08:05:21Z | 1.0 (price only) | 62.42% | 37.58% | 0.00% | 12 |
+| [2026-11-20](2026-11-20.md) | 2026-11-21T08:48:13Z | 1.0 (price only) | 71.57% | 28.43% | 0.00% | 10 |
+| [2026-11-27](2026-11-27.md) | 2026-11-28T09:22:27Z | 1.0 (price only) | 72.53% | 27.47% | 0.00% | 10 |

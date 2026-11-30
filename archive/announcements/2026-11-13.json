@@ -1,0 +1,140 @@
+{
+  "developer": "OkanOzuAI",
+  "submitted_at": "2026-11-14T08:05:21Z",
+  "published_on": "https://etf-database.vercel.app",
+  "commit": "cf0afc9d2f7e905cf1c95cc7616f3ee1803290a8",
+  "decision_day": "2026-11-13",
+  "data_until": {
+    "United States": "2026-11-13",
+    "Türkiye": "2026-11-13"
+  },
+  "algorithm_version": "1.0 (price only)",
+  "settings": {
+    "sma_short": 50,
+    "sma_long": 200,
+    "vol_window": 63,
+    "vol_floor": 0.1,
+    "max_weight": 0.2,
+    "min_market_weight": 0.2
+  },
+  "effective_window": {
+    "orders_on": "2026-11-16",
+    "until": "the orders of the next weekly decision"
+  },
+  "report_currency": "TRY",
+  "usdtry": 50.2819,
+  "allocation": [
+    {
+      "symbol": "SPY",
+      "name": "S&P 500",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 7.44
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Nasdaq 100",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 4.6
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 7.61
+    },
+    {
+      "symbol": "IWM",
+      "name": "Russell 2000",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 6.1
+    },
+    {
+      "symbol": "EFA",
+      "name": "Developed markets (ex-US)",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 7.44
+    },
+    {
+      "symbol": "EEM",
+      "name": "Emerging markets",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "weight": 4.39
+    },
+    {
+      "symbol": "FUS",
+      "name": "US dollar Treasury bills (QNB)",
+      "type": "ETF",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 10.88
+    },
+    {
+      "symbol": "AFA",
+      "name": "US stocks (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 8.11
+    },
+    {
+      "symbol": "TI6",
+      "name": "Lira bonds (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 10.87
+    },
+    {
+      "symbol": "AKE",
+      "name": "US dollar Eurobonds (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 10.87
+    },
+    {
+      "symbol": "DLY",
+      "name": "Lira money market (Deniz Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 10.88
+    },
+    {
+      "symbol": "TI7",
+      "name": "Balanced mixed fund (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "weight": 10.81
+    }
+  ],
+  "market_totals": {
+    "United States": 37.58,
+    "Türkiye": 62.42
+  },
+  "cash": {
+    "TRY": 0.0,
+    "USD": 0.0
+  },
+  "total": 100.0,
+  "explanation": {
+    "signals": "12 of 20 funds were in an uptrend (50-day average above the 200-day average): SPY, QQQ, DIA, IWM, EFA, EEM, FUS, AFA, TI6, AKE, DLY, TI7. Not in an uptrend: TUR, GLD, SLV, TLT, ZBB, FGA, FGS, TI2. Funds in an uptrend get a weight in proportion to 1 / volatility, at most 20% each, and each market keeps at least 20%.",
+    "changes": [
+      "ZBB removed, 3.18% sold (its trend turned down)",
+      "AFA 9.57% -> 8.11%"
+    ]
+  }
+}

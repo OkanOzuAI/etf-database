@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run the pipeline (download, clean, backtest, portfolio)
+      - name: Run the pipeline (download, clean, backtest, portfolio, validation, announcement, live results)
         env:
           # From GitHub's servers a TEFAS request that comes soon after another one gets no
           # answer. So this job waits about two minutes between TEFAS requests (the 10 Turkish
@@ -31,12 +31,12 @@ jobs:
           PYTHONUNBUFFERED: "1"  # show every line in the log at once
         run: python run_all.py
 
-      - name: Commit the updated JSON files
+      - name: Commit the updated JSON files and the new weekly announcement
         run: |
           # The commit is made in the name of the repository owner: Vercel's free
           # plan only publishes commits that belong to the project owner.
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add public/data
+          git add public/data archive
           git diff --cached --quiet || git commit -m "Update data (automatic)"
           git push

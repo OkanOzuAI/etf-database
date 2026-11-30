@@ -63,6 +63,11 @@ VOL_FLOOR = 0.10           # a yearly volatility below 10% is counted as 10%
 MAX_WEIGHT = 0.20          # one instrument can be at most 20% of the portfolio
 MIN_MARKET_WEIGHT = 0.20   # each market (Türkiye, United States) gets at least 20%
 
+# Competition (Phase 5)
+DEVELOPER = "OkanOzuAI"                    # named in every weekly announcement
+SITE_URL = "https://etf-database.vercel.app"
+COMPETITION_FIRST_DECISION = "2026-11-13"  # its orders start week 7 of the project (Monday, November 16, 2026)
+
 # Download settings
 REQUEST_TIMEOUT = 30       # longest wait for one request (seconds)
 MAX_TRIES = 3              # how many times one request is tried
