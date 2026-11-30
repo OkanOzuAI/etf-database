@@ -44,43 +44,6 @@ def current_weights(decision_day, announcements):
     return known / total, cash / total
 
 
-def final_weights(target, current, trade):
-    """Weights after this week's trades: the target for a traded fund, the current weight for a held one.
-
-    If the funds that are held keep more than their targets, the money is not enough for every
-    purchase; then all purchases are made smaller in the same proportion (as in the simulation).
-    What is left over stays in cash.
-    """
-    weights = current.where(~trade, target)
-    extra = weights.sum() - 1
-    if extra > portfolio.TOLERANCE:
-        buying = trade & (target > current)
-        bought = (target - current)[buying].sum()
-        weights[buying] = current[buying] + (target - current)[buying] * (1 - extra / bought)
-    return weights
-
-
-def to_percent(weights, current, trade):
-    """Weights in percent with two decimals that add up to exactly 100.
-
-    A held fund keeps its current weight, rounded on its own, so the announcement shows the
-    same number for it in the columns Current and Weight. The few hundredths that are needed
-    to reach 100 come from the traded funds (portfolio.round_to_total). If every fund is traded
-    (version 1.0), the rounding of portfolio.to_percent is used.
-    """
-    if trade.all():
-        return portfolio.to_percent(weights)
-    points = weights * 10_000  # in hundredths of a percent
-    held = (current[~trade] * 10_000).round()
-    cash = round(points[portfolio.CASH])
-    rest = 10_000 - held.sum() - cash
-    traded = portfolio.round_to_total(points[simulate.SYMBOLS][trade], rest) if trade.any() else pd.Series(dtype=float)
-    if not trade.any():
-        cash = 10_000 - held.sum()  # everything is held: the cash takes the rounding
-    result = pd.concat([held, traded, pd.Series({portfolio.CASH: cash})])
-    return (result[points.index] / 100).round(2)
-
-
 def main():
     """Makes the decision of the last decision day and writes decision.json."""
     result = json.loads((config.OUTPUT_DIR / "portfolio.json").read_text())
@@ -90,10 +53,12 @@ def main():
     target = pd.Series({item["symbol"]: item["weight"] / 100 for item in result["holdings"]})[simulate.SYMBOLS]
     current, current_cash = current_weights(day, announce.load_all())
     trade = portfolio.trade_or_hold(target, current, band)
-    weights = final_weights(target, current, trade)
+    weights = portfolio.weights_after(target, current, trade)
     weights[portfolio.CASH] = max(0.0, 1 - weights.sum())
 
-    percent = to_percent(weights, current, trade)
+    # Weights in percent with two decimals that add up to exactly 100 (each market rounded first).
+    # A held fund is not traded, so its current weight is its announced weight.
+    percent = portfolio.to_percent(weights)
     names = portfolio.actions(target, current, trade)
     info = {item["symbol"]: item for item in result["holdings"]}
     rows = [
@@ -103,7 +68,7 @@ def main():
             "type": info[symbol]["type"],
             "market": info[symbol]["market"],
             "currency": info[symbol]["currency"],
-            "current": round(float(current[symbol] * 100), 2),
+            "current": float(percent[symbol]) if not trade[symbol] else round(float(current[symbol] * 100), 2),
             "target": info[symbol]["weight"],
             "action": names[symbol],
             "weight": float(percent[symbol]),

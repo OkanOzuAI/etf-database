@@ -268,7 +268,7 @@ export default function ValidationView({ validation }: { validation: Validation 
         <List>
           <li>{"1 / volatility gives the calm lira funds (money market, bonds) a large weight, so much of the low risk comes from the weighting and not from the trend signal."}</li>
           <li>{"The history is short: TEFAS gives five years of prices and the 200-day average needs almost one of them. All test windows come from one period in which the lira lost value quickly, so they are too few for a reliable statistical conclusion."}</li>
-          <li>{"The trend signal reacts weeks after a market turns, and the weekly rebalancing makes many small trades."}</li>
+          <li>{"The trend signal reacts weeks after a market turns. Version 1.0 also traded every small difference to the target every week; the hold rule of version 1.1 halves these trades."}</li>
           <li>{"The funds were chosen in 2026, among funds that still exist (selection bias)."}</li>
           <li>{"The execution is simplified: fractions of shares, closing prices as fill prices, the same commission for every fund."}</li>
           <li>

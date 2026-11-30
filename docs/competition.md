@@ -24,13 +24,13 @@ Each announcement has the fields asked for in the project description:
 | Field | In the announcement |
 |---|---|
 | Developer | `developer` |
-| Submission timestamp | `submitted_at`: when the decision was first published on the site (UTC), and `commit` |
+| Submission timestamp | `submitted_at`: when the decision was first published on the site (UTC). `commit` names the commit for the three decisions taken from the git history; for later ones it is empty, and the git history shows the commit that added the file |
 | Latest available data | `data_until`: the last day with a price in each market |
 | Algorithm version | `algorithm_version` (and `settings`) |
 | Intended effective window | `effective_window`: orders on the first weekday after the decision, held until the orders of the next decision |
 | Complete allocation | `allocation`: every holding with its market, currency and weight; from version 1.1 also its current weight, target and action |
 | Market totals, cash by currency | `market_totals`, `cash` (TRY and USD) |
-| Explanation of signals and changes | `explanation`: the funds in an uptrend, and every change against the decision before |
+| Explanation of signals and changes | `explanation`: the funds in an uptrend, and the changes against the decision before: in version 1.0 every fund added or removed and every weight that moved by 1 point or more; from version 1.1 the BUY, SELL or HOLD of every fund with its current weight and target |
 
 | Decision day | Published (UTC) | Version | Türkiye | United States | Cash |
 |---|---|---|---:|---:|---:|
@@ -45,7 +45,7 @@ Later announcements are listed in [`archive/announcements/README.md`](../archive
 | Version | Used for the decisions | Code | What it does |
 |---|---|---|---|
 | **1.0 (price only)**: the archived starting algorithm | November 13 to November 27, 2026 | git tag `v1.0` (commit `fd4d707`) | Target weights of ALLOCATE ([`portfolio_rules.md`](portfolio_rules.md)); every week each fund is brought back to its target. |
-| **1.1 (price only, hold band)** | from December 4, 2026 | the commit of November 30, 2026 that adds the last step of the hold rule, and later | The same target weights. A fund whose target is closer than 2 percentage points to its current weight is held instead of traded (section 3). |
+| **1.1 (price only, hold band)** | from December 4, 2026 | git tag `v1.1` | The same target weights. A fund whose target is closer than 2 percentage points to its current weight is held instead of traded (section 3). |
 
 The settings of version 1.0 are in `scripts/config.py` at the tag `v1.0`: 50/200-day moving averages, volatility of 63 days with a floor of 10%, at most 20% per fund, at least 20% per market, 0.1% commission. Version 1.1 adds `HOLD_BAND = 0.02` and `HOLD_BAND_FROM = "2026-12-04"`; nothing else in the decision changed.
 
@@ -56,6 +56,7 @@ The archived starting algorithm is run on the same new prices next to the announ
 | Date of the change | First decision | Change | Why | Data used |
 |---|---|---|---|---|
 | November 30, 2026 | December 4, 2026 | **Hold rule (version 1.1).** For every fund the current weight (last week's holdings, moved by the prices, valued with the prices known on the decision day) is compared with the target. If they differ by less than 2 percentage points, the fund is held. A fund is still always traded when its trend ends (target 0), when it is new, when it is above the limit per fund, or when holding would leave its market below the minimum. If holding would leave more than 2 points of cash beyond the target cash (for example after the sale of a fund whose trend ended), every fund below its target is bought to its target, so the money of the sales is invested. | Feedback in class: a decision to buy, hold or sell should follow a reason. Version 1.0 traded every small difference every week: for example on November 27 it made ten trades, the largest 1.9 points. A trade costs 0.1% (0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that. | Prices until November 27, 2026. The same historical validation as Phase 3, with the hold band 0, 1, 2, 3 and 5 points (table below). |
+| November 30, 2026 | December 4, 2026 | Before the first decision of version 1.1, an independent review of the new code found three problems, which were fixed: (1) when every fund was held, the rounding could announce −0.01% cash; now the weights are rounded the same way as in version 1.0 (market totals first), and a held fund shows its announced weight as its current weight; (2) if the purchases had to be made smaller, a market could end below its minimum; now every fund is then traded to its target, as in version 1.0; (3) in the historical simulation a purchase filled on an order day could count in that day's current weights; now the current weights use the holdings known on the decision day. | So that the announced weights always add up to 100% with no negative cash and keep both market minimums. | Prices until November 27, 2026; 20,000 random decisions were also tested. |
 | November 30, 2026 | (reporting only) | Equal weights are rounded in a fixed order (`portfolio.round_to_total`). Before, the last hundredth of a percent could go to a different one of several funds with exactly the same weight from one run to the next. | So that a decision computed again gives exactly the same numbers. | — |
 | November 30, 2026 | (reporting only) | Weekly announcements and their prices are archived; live results are computed (`announce.py`, `live.py`); the site shows the trades of each decision and a Live view; `worksheet.py` writes an Excel workbook to check a decision by hand. | Phase 5 asks for intact weekly announcements, a change log and live results; the instructor asked to be able to check a decision without the code. | — |
 
@@ -64,12 +65,12 @@ The archived starting algorithm is run on the same new prices next to the announ
 | Hold band | Total return | Volatility | Max drawdown | Turnover / year | Costs paid | Cash on average | Türkiye on average |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 0 points (version 1.0) | 372.73% | 8.98% | −6.22% | 2.92 | ₺675.62 | 0.33% | 60.27% |
-| 1 point | 381.73% | 9.07% | −6.18% | 1.80 | ₺424.03 | 0.20% | 60.85% |
-| **2 points (version 1.1)** | **383.76%** | **9.14%** | **−6.14%** | **1.45** | **₺345.85** | **0.24%** | **62.06%** |
-| 3 points | 386.45% | 9.19% | −7.28% | 1.33 | ₺325.58 | 0.40% | 64.01% |
-| 5 points | 406.00% | 9.46% | −8.28% | 1.22 | ₺306.55 | 0.51% | 66.16% |
+| 1 point | 381.53% | 9.05% | −6.18% | 1.82 | ₺425.74 | 0.21% | 60.79% |
+| **2 points (version 1.1)** | **382.71%** | **9.12%** | **−6.14%** | **1.46** | **₺346.71** | **0.27%** | **61.97%** |
+| 3 points | 384.93% | 9.13% | −7.34% | 1.32 | ₺317.57 | 0.35% | 64.78% |
+| 5 points | 399.97% | 9.34% | −8.28% | 1.21 | ₺300.11 | 0.35% | 66.34% |
 
-How the band was chosen: the costs and the turnover fall steadily as the band grows; that is the reason for the rule. A wider band also lets the portfolio drift further from its targets: with 3 and 5 points the Turkish funds that rose kept a larger share (64% and 66% on average) and the maximum drawdown grew (−7.28% and −8.28%). Their higher returns come from this drift, which the algorithm did not choose, so they were not used to decide. 2 points is the widest band that halves the costs without a larger drawdown. In the rolling validation (same test windows as in Phase 3) the fixed setting returned 173.81% with the hold band and 168.20% without it.
+How the band was chosen: the costs and the turnover fall steadily as the band grows; that is the reason for the rule. A wider band also lets the portfolio drift further from its targets: with 3 and 5 points the Turkish funds that rose kept a larger share (65% and 66% on average) and the maximum drawdown grew (−7.34% and −8.28%). Their higher returns come from this drift, which the algorithm did not choose, so they were not used to decide. 2 points is the widest band that halves the costs without a larger drawdown. In the rolling validation (same test windows as in Phase 3) the fixed setting returned 173.81% with the hold band and 168.20% without it.
 
 A first version of the rule (tested on the same day, not used for any decision) did not have the last step: the money of a sale stayed in cash when the other funds were held. On November 20 it would have kept about 10% of the portfolio in cash without interest. The step that invests this money was added before the rule was used.
 
@@ -106,6 +107,6 @@ cp archive/data/2026-11-20/*.csv ../etf-v1.0/data/clean/       # the prices of t
 cd ../etf-v1.0/scripts && python portfolio.py                  # writes public/data/portfolio.json there
 ```
 
-The weights in `../etf-v1.0/public/data/portfolio.json` (`holdings`) are the announced weights of `archive/announcements/2026-11-20.json`. They can differ by 0.01 points where several funds have exactly the same weight, because version 1.0 did not fix the order in which the last hundredth of a percent was given to equal weights (see the change log).
+The weights in `../etf-v1.0/public/data/portfolio.json` (`holdings`) are the announced weights of `archive/announcements/2026-11-20.json`. They can differ by 0.01 points where several funds have exactly the same weight, because version 1.0 did not fix the order in which the last hundredth of a percent was given to equal weights (see the change log). For the same reason `reproduce.py` counts a difference of 0.01 points as rounding, with the current code too; a larger difference is reported.
 
 **Reproducing a historical benchmark comparison:** `python run_all.py` downloads the data and runs everything; `cd scripts && python validation.py` runs only the comparison with the data already downloaded (results in `public/data/validation.json`).

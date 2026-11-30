@@ -29,7 +29,7 @@ This file describes the price-only algorithm of Phase 2: the rules of the portfo
 - *Volatility floor of 10%:* a money market fund has a yearly volatility near 1%. Without the floor, 1 / volatility would give it and the other calm lira funds almost the whole portfolio.
 - All limits are settings in `scripts/config.py`. They will be set to the common competition limits when these are announced.
 
-**Cash policy.** Cash is not a target; it is what is left. It can appear only when fewer than five instruments are in an uptrend, because each of them can take at most 20%. Cash is held in lira and earns no interest in our calculations. With the current data at least 10 instruments were in an uptrend in every week, so cash was 0% in all decisions.
+**Cash policy.** Cash is not a target; it is what is left. In the target weights of `ALLOCATE` it can appear only when fewer than five instruments are in an uptrend, because each of them can take at most 20%; with the data so far at least 10 instruments were in an uptrend in every week, so the target cash was 0% in all decisions. Since version 1.1 a little cash can also be left after the trades: when the held funds are below their targets and the money of the sales is less than the band, it stays in cash until a later week (0.27% of the portfolio on average in the historical validation). Cash is held in lira and earns no interest in our calculations.
 
 **The exchange rate is not a signal.** In Phase 2 only price signals are allowed. Every signal is computed from the instrument's own prices in its own currency. The USD/TRY rate is used only to value US holdings in lira.
 

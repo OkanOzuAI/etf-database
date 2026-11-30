@@ -175,6 +175,9 @@ def simulate(targets, data, commission=None, fx_cost=None, band=0.0, holds=None)
             set_aside -= amount
 
     for t in range(first, len(days)):
+        # The holdings before today's purchases: a purchase filled today was not known on the decision day
+        units_before, cash_before = units.copy(), cash + set_aside
+
         # 1) Purchases of an earlier order that are due today
         make_purchases(t)
 
@@ -189,8 +192,8 @@ def simulate(targets, data, commission=None, fx_cost=None, band=0.0, holds=None)
                 target = np.where(holds.loc[decision, SYMBOLS].to_numpy(dtype=bool), holding, target)
             elif band > 0:
                 # The hold rule looks at the current weights with the prices known on the decision day.
-                known = units * data["known"].loc[:decision].iloc[-1].to_numpy()
-                current = pd.Series(known / (known.sum() + cash), index=SYMBOLS)
+                known = units_before * data["known"].loc[:decision].iloc[-1].to_numpy()
+                current = pd.Series(known / (known.sum() + cash_before), index=SYMBOLS)
                 goal = pd.Series(weights[row_of[decision]], index=SYMBOLS)
                 trade = portfolio.trade_or_hold(goal, current, band).to_numpy()
                 target = np.where(trade, target, holding)

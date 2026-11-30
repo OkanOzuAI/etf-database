@@ -155,7 +155,9 @@ def trade_or_hold(target, current, band, market=MARKETS):
     new (current 0), or when it is above the limit per fund. If holding would leave a
     market below its minimum, every fund of that market is traded to its target. If holding
     would leave more cash than the target cash plus the band (for example after the sale of a
-    fund whose trend ended), every fund below its target is bought to its target.
+    fund whose trend ended), every fund below its target is bought to its target. If the
+    purchases have to be made smaller (weights_after) and a market would then be below its
+    minimum, every fund is traded to its target.
     With band = 0 every fund is traded to its target (version 1.0).
     """
     trade = (target - current).abs() >= band - TOLERANCE
@@ -174,7 +176,28 @@ def trade_or_hold(target, current, band, market=MARKETS):
     after = current.where(~trade, target)
     if target.sum() - after.sum() >= band - TOLERANCE:
         trade |= target > current + TOLERANCE
+
+    after = weights_after(target, current, trade)
+    for name in market.unique():
+        if after[market == name].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE:
+            trade[:] = True  # the rule cannot keep the minimum: trade like version 1.0
     return trade
+
+
+def weights_after(target, current, trade):
+    """Weights after this week's trades: the target for a traded fund, the current weight for a held one.
+
+    If the funds that are held keep more than their targets, the money is not enough for every
+    purchase; then all purchases are made smaller in the same proportion (as in the simulation).
+    What is left over stays in cash.
+    """
+    weights = current.where(~trade, target)
+    extra = weights.sum() - 1
+    if extra > TOLERANCE:
+        buying = trade & (target > current)
+        bought = (target - current)[buying].sum()
+        weights[buying] = current[buying] + (target - current)[buying] * (1 - extra / bought)
+    return weights
 
 
 def actions(target, current, trade):

@@ -34,7 +34,7 @@ export default function DecisionTable({ decision, colors }: Props) {
       title={`Trades of the decision of ${formatDate(decision.decision_day)}`}
       description={
         band > 0
-          ? `Current: the weight a fund has now. Target: the weight the algorithm wants. A fund is bought or sold only if its target is at least ${band} percentage points away from its current weight, if its trend ended, if it is new, or if it is above the limit; otherwise it is held, because a small trade costs more than it is worth. If the sales would leave more than ${band} points in cash, the funds below their targets are bought too. Weight: after the trades; this is the announced weight.`
+          ? `Current: the weight a fund has now. Target: the weight the algorithm wants. A fund is bought or sold if its target is at least ${band} percentage points away from its current weight, if its trend ended, if it is new, or if it is above the limit; otherwise it is held, because a small trade costs more than it is worth. If holding would leave a market below its minimum, that market's funds are traded too, and if the sales would leave more than ${band} points in cash, the funds below their targets are bought. Weight: after the trades; this is the announced weight.`
           : "Current: the weight a fund has now. Target: the weight the algorithm wants. Version 1.0 brings every fund back to its target every week, so every difference is bought or sold. Weight: after the trades; this is the announced weight."
       }
     >

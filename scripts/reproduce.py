@@ -36,21 +36,31 @@ def main(decision_day):
     version_1_1 = "hold_band" in announced
     if version_1_1:
         decide.main()
-        rows = json.loads((config.OUTPUT_DIR / "decision.json").read_text())["rows"]
-        result = {row["symbol"]: (row["target"], row["action"], row["weight"]) for row in rows}
+        made = json.loads((config.OUTPUT_DIR / "decision.json").read_text())
+        rows = {row["symbol"]: row for row in made["rows"]}
+        cash = made["cash"]
     else:
-        result = {item["symbol"]: (item["weight"], "", item["weight"]) for item in computed["holdings"]}
+        rows = {item["symbol"]: {"weight": item["weight"]} for item in computed["holdings"]}
+        cash = computed["cash"]
 
-    weights = {row["symbol"]: row for row in announced["allocation"]}
+    # Every fund of the universe is compared: a fund the announcement does not list had weight 0 (and action "-" or SELL)
+    listed = {row["symbol"]: row for row in announced["allocation"]}
     print(f"Decision of {decision_day}, version {announced['algorithm_version']}")
-    print(f"{'fund':6s} {'announced':>10s} {'computed':>10s}  action")
+    print(f"{'fund':6s} {'announced':>10s} {'computed':>10s}  {'action':6s}")
     same = True
-    for symbol, (target, action, weight) in result.items():
-        row = weights.get(symbol, {"weight": 0.0, "action": "-" if version_1_1 else ""})
-        match = abs(row["weight"] - weight) <= TOLERANCE and (not version_1_1 or row.get("action", "-") in (action, "-"))
+    for symbol, row in rows.items():
+        mine = listed.get(symbol, {"weight": 0.0})
+        match = abs(mine["weight"] - row["weight"]) <= TOLERANCE
+        if version_1_1 and symbol in listed:  # also the current weight, the target and the action
+            match &= abs(mine["current"] - row["current"]) <= TOLERANCE and abs(mine["target"] - row["target"]) <= TOLERANCE
+            match &= mine["action"] == row["action"]
         same &= match
-        if row["weight"] > 0 or weight > 0:
-            print(f"{symbol:6s} {row['weight']:9.2f}% {weight:9.2f}%  {action}{'' if match else '  <- different'}")
+        if mine["weight"] > 0 or row["weight"] > 0:
+            print(f"{symbol:6s} {mine['weight']:9.2f}% {row['weight']:9.2f}%  {row.get('action', ''):6s}{'' if match else '  <- different'}")
+    announced_cash = sum(announced["cash"].values())
+    cash_match = abs(announced_cash - cash) <= TOLERANCE
+    same &= cash_match
+    print(f"{'cash':6s} {announced_cash:9.2f}% {cash:9.2f}%{'' if cash_match else '  <- different'}")
     print("RESULT:", "the same as announced" if same else "DIFFERENT from the announcement")
     return same
 

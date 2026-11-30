@@ -226,10 +226,14 @@ def main(decision_day):
     hold = workbook.create_sheet("Hold rule")
     write(hold, "A1", f"Version 1.1 for the week of {decision_day}: trade a fund only if its target is far enough from its current weight", BOLD)
     write(hold, "A2", "Current: last week's announced holdings, moved by the prices until the decision day (scripts/decide.py). Target: column J of the sheet Decision.")
-    header(hold, 4, ["Fund", "Market", "Current weight", "Target weight", "Difference", "Trade? (first check)", "Trade?", "Action", "Weight after the trades"])
+    header(hold, 4, [
+        "Fund", "Market", "Current weight", "Target weight", "Difference", "1. First check: trade?",
+        "2. Market below its minimum?", "Trade after step 2", "3. Trade? (with the money of the sales)", "Action", "Weight after the trades",
+    ])
     h_top, h_bottom = 5, 4 + n
     r = h_bottom + 1
-    extra_cash = f"$C${r + 3}"  # cash that holding would leave beyond the target cash
+    extra_cash = f"$C${r + 3}"  # cash that steps 1 and 2 would leave beyond the target cash
+    funds = lambda column: f"${column}${h_top}:${column}${h_bottom}"
     for k, symbol in enumerate(symbols):
         row = h_top + k
         write(hold, f"A{row}", symbol, BOLD)
@@ -237,29 +241,36 @@ def main(decision_day):
         write(hold, f"C{row}", round(float(current[symbol]), 6), INPUT, "0.00%")
         write(hold, f"D{row}", f"=Decision!J{top + k}", number_format="0.00%")
         write(hold, f"E{row}", f"=D{row}-C{row}", number_format="+0.00%;-0.00%;0.00%")
-        # first check: far from the target, trend ended, new fund, or above the limit (TRADE_OR_HOLD)
+        # 1. far from the target, trend ended, new fund, or above the limit (TRADE_OR_HOLD)
         write(hold, f"F{row}", f"=OR(ABS(E{row})>={band},AND(D{row}=0,C{row}>0),AND(C{row}=0,D{row}>0),C{row}>{cap})")
-        # the money of the sales is invested: if too much cash would be left, funds below their targets are bought
-        write(hold, f"G{row}", f"=OR(F{row},AND({extra_cash}>={band},D{row}>C{row}))")
-        write(hold, f"H{row}", f'=IF(G{row},IF(D{row}>C{row},"BUY",IF(D{row}<C{row},"SELL","HOLD")),IF(AND(C{row}=0,D{row}=0),"-","HOLD"))')
-        write(hold, f"I{row}", f"=IF(G{row},D{row},C{row})", number_format="0.00%")
+        # 2. the market of this fund after step 1: below the minimum means every fund of the market is traded
+        write(
+            hold,
+            f"G{row}",
+            f"=SUMPRODUCT(({funds('B')}=B{row})*(--{funds('F')}*{funds('D')}+(1-{funds('F')})*{funds('C')}))<{minimum}",
+        )
+        write(hold, f"H{row}", f"=OR(F{row},G{row})")
+        # 3. the money of the sales is invested: if too much cash would be left, funds below their targets are bought
+        write(hold, f"I{row}", f"=OR(H{row},AND({extra_cash}>={band},D{row}>C{row}))")
+        write(hold, f"J{row}", f'=IF(I{row},IF(D{row}>C{row},"BUY",IF(D{row}<C{row},"SELL","HOLD")),IF(AND(C{row}=0,D{row}=0),"-","HOLD"))')
+        write(hold, f"K{row}", f"=IF(I{row},D{row},C{row})", number_format="0.00%")
     write(hold, f"A{r}", "Total", BOLD)
     write(hold, f"C{r}", f"=SUM(C{h_top}:C{h_bottom})", BOLD, "0.00%")
     write(hold, f"D{r}", f"=SUM(D{h_top}:D{h_bottom})", BOLD, "0.00%")
-    write(hold, f"I{r}", f"=SUM(I{h_top}:I{h_bottom})", BOLD, "0.00%")
+    write(hold, f"K{r}", f"=SUM(K{h_top}:K{h_bottom})", BOLD, "0.00%")
     write(hold, f"A{r + 2}", "Cash now", BOLD)
     write(hold, f"C{r + 2}", round(float(current_cash), 6), INPUT, "0.00%")
-    write(hold, f"A{r + 3}", "Cash left beyond the target cash after the first check", BOLD)
-    write(hold, f"C{r + 3}", f"=D{r}-(SUMPRODUCT(--F{h_top}:F{h_bottom},D{h_top}:D{h_bottom})+SUMPRODUCT(1-F{h_top}:F{h_bottom},C{h_top}:C{h_bottom}))", number_format="0.00%")
+    write(hold, f"A{r + 3}", "Cash left beyond the target cash after steps 1 and 2", BOLD)
+    write(hold, f"C{r + 3}", f"=D{r}-(SUMPRODUCT(--{funds('H')},{funds('D')})+SUMPRODUCT(1-{funds('H')},{funds('C')}))", number_format="0.00%")
     write(hold, f"A{r + 4}", "Türkiye after the trades", BOLD)
-    write(hold, f"C{r + 4}", f'=SUMIF(B{h_top}:B{h_bottom},"Türkiye",I{h_top}:I{h_bottom})', number_format="0.00%")
+    write(hold, f"C{r + 4}", f'=SUMIF(B{h_top}:B{h_bottom},"Türkiye",K{h_top}:K{h_bottom})', number_format="0.00%")
     write(hold, f"A{r + 5}", "United States after the trades", BOLD)
-    write(hold, f"C{r + 5}", f'=SUMIF(B{h_top}:B{h_bottom},"United States",I{h_top}:I{h_bottom})', number_format="0.00%")
-    write(hold, f"A{r + 6}", "Both markets at least the minimum?", BOLD)
-    write(hold, f"C{r + 6}", f"=AND(C{r + 4}>={minimum},C{r + 5}>={minimum})")
-    write(hold, f"A{r + 8}", "If a market were below its minimum after the trades, every fund of that market would be traded to its target.")
-    write(hold, f"A{r + 9}", "If the total after the trades is above 100%, every BUY is made smaller in the same proportion; what is left stays in cash.")
-    for column, width in zip("ABCDEFGHI", [10, 15, 14, 14, 12, 12, 9, 9, 22]):
+    write(hold, f"C{r + 5}", f'=SUMIF(B{h_top}:B{h_bottom},"United States",K{h_top}:K{h_bottom})', number_format="0.00%")
+    write(hold, f"A{r + 6}", "Purchases made smaller? (total after the trades above 100%)", BOLD)
+    write(hold, f"C{r + 6}", f"=K{r}>1.00001")
+    write(hold, f"A{r + 8}", "If the total after the trades is above 100%, every BUY is made smaller in the same proportion; what is left stays in cash.")
+    write(hold, f"A{r + 9}", "If a market were then below its minimum, every fund would be traded to its target, as in version 1.0.")
+    for column, width in zip("ABCDEFGHIJK", [10, 15, 14, 14, 12, 14, 14, 12, 16, 9, 18]):
         hold.column_dimensions[column].width = width
 
     out = config.DOCS_DIR / "worksheets" / f"decision_{decision_day}.xlsx"
