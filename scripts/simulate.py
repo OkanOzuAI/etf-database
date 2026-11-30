@@ -20,6 +20,7 @@ import pandas as pd
 
 import backtest
 import config
+import portfolio
 
 US = "United States"
 TURKEY = "Türkiye"
@@ -72,7 +73,8 @@ def prepare(last_day=None):
     Returns a dictionary with:
     - own: prices in the currency of each instrument (NaN on days its market is closed),
     - lira: the same prices in lira, with the last price carried over closed days,
-    - usdtry: the rate used for each day.
+    - usdtry: the rate used for each day,
+    - known: prices in lira as they were known at the end of each calendar day (see known_prices).
     """
     own = market_prices(last_day)
     usdtry = rate_after_us_close(own.index, last_day)
@@ -80,7 +82,22 @@ def prepare(last_day=None):
     for symbol in SYMBOLS:
         if config.SYMBOLS[symbol]["market"] == US:
             lira[symbol] = lira[symbol] * usdtry
-    return {"own": own, "lira": lira, "usdtry": usdtry}
+    return {"own": own, "lira": lira, "usdtry": usdtry, "known": known_prices(last_day)}
+
+
+def known_prices(last_day=None):
+    """Prices in lira as they were known at the end of every calendar day.
+
+    A decision uses them to see the current weights of the portfolio. Unlike market_prices,
+    the dates are the publication dates: a TEFAS price dated D, the US close of D, and the
+    USD/TRY value dated D (taken in the first hours of D) are all known at the end of day D.
+    """
+    table = pd.DataFrame({symbol: backtest.load_clean(symbol)["adj_close"].loc[:last_day] for symbol in SYMBOLS})
+    days = pd.date_range(table.index[0], table.index[-1], freq="D")
+    table = table.reindex(days).ffill()
+    rate = backtest.load_clean(config.FX_NAME)["adj_close"].loc[:last_day].reindex(days).ffill()
+    table.loc[:, MARKET == US] = table.loc[:, MARKET == US].mul(rate, axis=0)
+    return table
 
 
 # Business days between a trade and its payment, from the instrument table (data dictionary, section 7)
@@ -114,8 +131,14 @@ def order_days(decision_days, own):
     return orders
 
 
-def simulate(targets, data, commission=None, fx_cost=None):
+def simulate(targets, data, commission=None, fx_cost=None, band=0.0, holds=None):
     """Simulates a portfolio that is brought to the target weights on every decision day.
+
+    band: the hold rule of version 1.1 (portfolio.trade_or_hold). A fund whose target is
+    closer than `band` to its current weight on the decision day is held, not traded.
+    With band = 0 every fund is brought to its target (version 1.0).
+    holds: instead of the band, the HOLD decisions that were announced: one row per decision
+    day, True for a fund that was held. Used to simulate the announced decisions exactly.
 
     targets: one row per decision day, one column per instrument and a CASH column.
              A portfolio that is never rebalanced has only one row.
@@ -158,8 +181,19 @@ def simulate(targets, data, commission=None, fx_cost=None):
         # 2) New orders on an order day
         if t in orders:
             assert not planned, "a purchase of the week before was not made yet"
-            target = weights[row_of[orders[t]]] * (units @ price[t] + cash)
+            decision = orders[t]
+            target = weights[row_of[decision]] * (units @ price[t] + cash)
             holding = units * price[t]
+            # A fund that is held gets its own value as its target, so it is neither bought nor sold.
+            if holds is not None:
+                target = np.where(holds.loc[decision, SYMBOLS].to_numpy(dtype=bool), holding, target)
+            elif band > 0:
+                # The hold rule looks at the current weights with the prices known on the decision day.
+                known = units * data["known"].loc[:decision].iloc[-1].to_numpy()
+                current = pd.Series(known / (known.sum() + cash), index=SYMBOLS)
+                goal = pd.Series(weights[row_of[decision]], index=SYMBOLS)
+                trade = portfolio.trade_or_hold(goal, current, band).to_numpy()
+                target = np.where(trade, target, holding)
 
             # Sales: everything above the target is sold at today's close
             sell = np.where(holding > target + TINY, holding - target, 0)
@@ -170,9 +204,10 @@ def simulate(targets, data, commission=None, fx_cost=None):
 
             # Purchases: what is below the target. If the money is not enough (the costs of
             # the sales are missing), every purchase is made smaller in the same proportion.
+            # (A cash value like -0.0000001 from rounding counts as 0.)
             buy = np.where(target > holding + TINY, target - holding, 0)
-            if buy.sum() > cash:
-                buy = buy * cash / buy.sum()
+            if buy.sum() > max(cash, 0):
+                buy = buy * max(cash, 0) / buy.sum()
 
             # The money of the sales arrives after `wait` business days. A purchase whose
             # payment comes earlier than that is made later, on the first day its market is open.

@@ -1,5 +1,5 @@
-"""Runs the whole pipeline in order: download -> clean -> backtest -> portfolio -> validation
--> weekly announcement -> live competition results.
+"""Runs the whole pipeline in order: download -> clean -> backtest -> portfolio (targets)
+-> decision (BUY / SELL / HOLD) -> validation -> weekly announcement -> live competition results.
 
 Usage:  python run_all.py
 """
@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
 import announce
 import backtest
 import clean_data
+import decide
 import fetch_data
 import live
 import portfolio
@@ -19,7 +20,7 @@ import validation
 
 
 def main():
-    print("1/7 Downloading data")
+    print("1/8 Downloading data")
     failed = fetch_data.main()
     if failed:
         # Stop with an error code if something is missing, so the automatic update
@@ -27,22 +28,25 @@ def main():
         print(f"WARNING: could not be downloaded: {', '.join(failed)}")
         sys.exit(1)
 
-    print("2/7 Cleaning data")
+    print("2/8 Cleaning data")
     clean_data.main()
 
-    print("3/7 Running the backtest of every instrument")
+    print("3/8 Running the backtest of every instrument")
     backtest.main()
 
-    print("4/7 Computing the portfolio weights")
+    print("4/8 Computing the portfolio weights")
     portfolio.main()
 
-    print("5/7 Comparing the portfolio with the benchmarks (historical validation)")
+    print("5/8 Deciding what to buy, sell or hold")
+    decide.main()
+
+    print("6/8 Comparing the portfolio with the benchmarks (historical validation)")
     validation.main()
 
-    print("6/7 Archiving the weekly announcement (competition)")
+    print("7/8 Archiving the weekly announcement (competition)")
     announce.main()
 
-    print("7/7 Results of the live competition")
+    print("8/8 Results of the live competition")
     live.main()
     print("Done.")
 

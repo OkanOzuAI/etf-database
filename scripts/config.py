@@ -62,6 +62,8 @@ VOL_WINDOW = 63            # days of returns used for the volatility (about 3 mo
 VOL_FLOOR = 0.10           # a yearly volatility below 10% is counted as 10%
 MAX_WEIGHT = 0.20          # one instrument can be at most 20% of the portfolio
 MIN_MARKET_WEIGHT = 0.20   # each market (Türkiye, United States) gets at least 20%
+HOLD_BAND = 0.02           # version 1.1: a fund closer than 2 percentage points to its target is held, not traded
+HOLD_BAND_FROM = "2026-12-04"  # first decision day that uses the hold band (before it: version 1.0)
 
 # Competition (Phase 5)
 DEVELOPER = "OkanOzuAI"                    # named in every weekly announcement

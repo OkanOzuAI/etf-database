@@ -7,6 +7,8 @@
    results of the last TRAIN_WEEKS weeks only, and then used for the next TEST_WEEKS
    weeks. Then the window moves forward by TEST_WEEKS weeks.
 3. Parameter sensitivity: the strategy is run with other settings over the whole period.
+The strategy is the current version (1.1): the weights of ALLOCATE with the hold rule
+(config.HOLD_BAND). Version 1.0 (no hold band) is also shown, for comparison.
 The results are written to public/data/validation.json.
 """
 from contextlib import contextmanager
@@ -28,6 +30,9 @@ GRID = [
     for window in [21, 63, 126]
 ]
 DEFAULT = {"SMA_SHORT": config.SMA_SHORT, "SMA_LONG": config.SMA_LONG, "VOL_WINDOW": config.VOL_WINDOW}  # the setting in config.py
+
+# Hold bands compared with the one in config.py (0 = version 1.0: always trade to the target)
+BANDS = [0.0, 0.01, 0.03, 0.05]
 
 # Settings changed one at a time (the others stay as in config.py)
 ONE_AT_A_TIME = [
@@ -92,7 +97,7 @@ def compare(strategy, data, start):
     days = strategy.index[strategy.index >= start]
     benchmark = equal_weights(days)
     results = {
-        "Strategy": simulate.simulate(strategy.loc[days], data),
+        "Strategy": simulate.simulate(strategy.loc[days], data, band=config.HOLD_BAND),
         "Equal weights, weekly": simulate.simulate(benchmark, data),
         "Equal weights, buy and hold": simulate.simulate(benchmark.iloc[:1], data),
     }
@@ -128,7 +133,9 @@ def walk_forward(prices, data):
         # Training: each setting is simulated on the training weeks with the prices known
         # before the first test decision (until the day before it).
         known = simulate.prepare(last_day=test[0] - pd.Timedelta(days=1))
-        sharpe = [simulate.metrics(simulate.simulate(weights.loc[train], known))["sharpe"] for weights in by_setting]
+        sharpe = [
+            simulate.metrics(simulate.simulate(weights.loc[train], known, band=config.HOLD_BAND))["sharpe"] for weights in by_setting
+        ]
         best = max(range(len(GRID)), key=lambda k: sharpe[k])  # highest Sharpe ratio in training
 
         folds.append({
@@ -154,8 +161,8 @@ def check_no_future_data(prices, cut="2025-06-30"):
     """
     cut = pd.Timestamp(cut)
     short = {symbol: price.loc[:cut] for symbol, price in prices.items()}
-    full = simulate.simulate(strategy_weights(prices, {}), simulate.prepare())["value"]
-    part = simulate.simulate(strategy_weights(short, {}), simulate.prepare(last_day=cut))["value"]
+    full = simulate.simulate(strategy_weights(prices, {}), simulate.prepare(), band=config.HOLD_BAND)["value"]
+    part = simulate.simulate(strategy_weights(short, {}), simulate.prepare(last_day=cut), band=config.HOLD_BAND)["value"]
     until = cut - pd.Timedelta(days=1)
     difference = (full.loc[:until] - part.loc[:until]).abs().max()
     assert difference < 1e-9, f"the values before {cut.date()} depend on later prices"
@@ -190,6 +197,7 @@ def main():
     # ---- 1) Whole period: strategy against the two benchmarks ----
     first_week = strategy.index[0]
     whole = compare(strategy, data, first_week)
+    whole["Strategy 1.0 (no hold band)"] = simulate.simulate(strategy, data)
     whole_metrics = {name: simulate.metrics(result) for name, result in whole.items()}
     checks = {
         "buy_and_hold_formula_difference": check_buy_and_hold(whole["Equal weights, buy and hold"], data),
@@ -200,7 +208,7 @@ def main():
     folds, walk_weights = walk_forward(prices, data)
     test_start = walk_weights.index[0]
     tested = compare(walk_weights, data, test_start)
-    tested["Strategy, fixed setting"] = simulate.simulate(strategy.loc[test_start:], data)
+    tested["Strategy, fixed setting"] = simulate.simulate(strategy.loc[test_start:], data, band=config.HOLD_BAND)
     tested_metrics = {name: simulate.metrics(result) for name, result in tested.items()}
 
     # Return of every portfolio in every test window
@@ -214,10 +222,14 @@ def main():
     # ---- 3) Sensitivity: every setting over the whole period ----
     sensitivity = []
     for settings in GRID + ONE_AT_A_TIME:
-        result = simulate.simulate(strategy_weights(prices, settings).loc[first_week:], data)
+        result = simulate.simulate(strategy_weights(prices, settings).loc[first_week:], data, band=config.HOLD_BAND)
         sensitivity.append({"setting": label(settings), "default": settings == DEFAULT, **simulate.metrics(result)})
+    for band in BANDS:
+        name = "Hold band 0 points (version 1.0)" if band == 0 else f"Hold band {band * 100:.0f} point{'s' if band != 0.01 else ''}"
+        result = simulate.simulate(strategy, data, band=band)
+        sensitivity.append({"setting": name, "default": False, **simulate.metrics(result)})
     for name, commission, fx_cost in [("No costs", 0.0, 0.0), ("Double costs", 2 * config.COMMISSION, 2 * config.FX_COST)]:
-        result = simulate.simulate(strategy, data, commission=commission, fx_cost=fx_cost)
+        result = simulate.simulate(strategy, data, commission=commission, fx_cost=fx_cost, band=config.HOLD_BAND)
         sensitivity.append({"setting": name, "default": False, **simulate.metrics(result)})
 
     # ---- 4) For comparison: the money market fund alone, bought on the first order day (no costs) ----
@@ -229,6 +241,7 @@ def main():
         {
             "updated_at": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"),
             "version": portfolio.VERSION,
+            "hold_band": config.HOLD_BAND,
             "assumptions": {
                 "initial_capital": config.INITIAL_CAPITAL,
                 "report_currency": config.REPORT_CURRENCY,

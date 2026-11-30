@@ -54,12 +54,51 @@ def explain(portfolio, previous):
     return {"signals": signals, "changes": changes or ["No weight changed by 1 percentage point or more."]}
 
 
-def announcement(portfolio, submitted_at, commit=None):
-    """Builds the announcement of the decision in portfolio.json (the format asked for in Phase 5)."""
+def decision_changes(decision):
+    """The trades of a version 1.1 decision: what is bought, sold or held, and why."""
+    band = decision["hold_band"] * 100
+    lines = []
+    for row in decision["rows"]:
+        move = f"{row['current']:.2f}% -> {row['weight']:.2f}% (target {row['target']:.2f}%)"
+        if row["action"] == "SELL" and row["target"] == 0:
+            lines.append(f"SELL {row['symbol']}: {move}, its trend ended")
+        elif row["action"] in ("BUY", "SELL"):
+            lines.append(f"{row['action']} {row['symbol']}: {move}")
+        elif row["action"] == "HOLD":
+            lines.append(f"HOLD {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, closer than {band:g} points)")
+    return lines
+
+
+def announcement(portfolio, submitted_at, commit=None, decision=None):
+    """Builds the announcement of the decision in portfolio.json (the format asked for in Phase 5).
+
+    decision: the content of decision.json (version 1.1). It adds the current weight, the target
+    and the action (BUY, SELL or HOLD) of every fund; the announced weight is the weight after
+    the trades. Without it (version 1.0) the announced weights are the targets.
+    """
     history = {week["date"]: week["weights"] for week in portfolio["history"]}
     days = sorted(history)
     position = days.index(portfolio["decision_day"])
     previous = history[days[position - 1]] if position > 0 else {}
+
+    if decision is not None:
+        keys = ["symbol", "name", "type", "market", "currency", "current", "target", "action", "weight"]
+        held = [{key: row[key] for key in keys} for row in decision["rows"] if row["weight"] > 0]
+        explanation = explain(portfolio, previous)
+        explanation["signals"] += (
+            f" Hold rule: a fund closer than {decision['hold_band'] * 100:g} percentage points to its target is held, not traded."
+        )
+        explanation["changes"] = decision_changes(decision)
+        return {
+            **announcement(portfolio, submitted_at, commit),
+            "algorithm_version": decision["version"],
+            "hold_band": decision["hold_band"],
+            "allocation": held,
+            "market_totals": decision["totals"],
+            "cash": {"TRY": decision["cash"], "USD": 0.0},
+            "total": round(sum(row["weight"] for row in held) + decision["cash"], 2),
+            "explanation": explanation,
+        }
 
     held = [item for item in portfolio["holdings"] if item["weight"] > 0]
     return {
@@ -105,9 +144,18 @@ def to_markdown(item):
         "| Holding | Market or currency | Weight |",
         "|---|---|---:|",
     ]
-    lines += [f"| {row['symbol']} ({row['name']}) | {row['market']} | {row['weight']:.2f}% |" for row in item["allocation"]]
-    lines += [f"| Cash | {currency} | {value:.2f}% |" for currency, value in item["cash"].items()]
-    lines += [f"| **Total** | All holdings | **{item['total']:.2f}%** |", ""]
+    if "hold_band" in item:  # version 1.1: also the current weight, the target and the action
+        lines[-2:] = ["| Holding | Market or currency | Current | Target | Action | Weight |", "|---|---|---:|---:|---|---:|"]
+        lines += [
+            f"| {row['symbol']} ({row['name']}) | {row['market']} | {row['current']:.2f}% | {row['target']:.2f}% | {row['action']} | {row['weight']:.2f}% |"
+            for row in item["allocation"]
+        ]
+        lines += [f"| Cash | {currency} | | | | {value:.2f}% |" for currency, value in item["cash"].items()]
+        lines += [f"| **Total** | All holdings | | | | **{item['total']:.2f}%** |", ""]
+    else:
+        lines += [f"| {row['symbol']} ({row['name']}) | {row['market']} | {row['weight']:.2f}% |" for row in item["allocation"]]
+        lines += [f"| Cash | {currency} | {value:.2f}% |" for currency, value in item["cash"].items()]
+        lines += [f"| **Total** | All holdings | **{item['total']:.2f}%** |", ""]
     lines += ["Market totals: " + ", ".join(f"{market} {value:.2f}%" for market, value in item["market_totals"].items()), ""]
     lines += ["**Signals.** " + item["explanation"]["signals"], "", "**Changes against the previous decision:**", ""]
     lines += [f"- {change}" for change in item["explanation"]["changes"]]
@@ -176,8 +224,11 @@ def backfill():
 def main():
     """Archives the decision in portfolio.json if it belongs to the competition and is new."""
     portfolio = json.loads((config.OUTPUT_DIR / "portfolio.json").read_text())
+    decision = json.loads((config.OUTPUT_DIR / "decision.json").read_text())
+    if decision["decision_day"] != portfolio["decision_day"] or decision["hold_band"] == 0:
+        decision = None  # version 1.0: the announced weights are the targets
     if portfolio["decision_day"] >= config.COMPETITION_FIRST_DECISION and save(
-        announcement(portfolio, portfolio["updated_at"])
+        announcement(portfolio, portfolio["updated_at"], decision=decision)
     ):
         print(f"  archived the decision of {portfolio['decision_day']}")
     write_index()

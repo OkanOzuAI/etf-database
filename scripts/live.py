@@ -24,15 +24,23 @@ HOLD = "Equal weights, buy and hold"
 
 
 def announced_weights(announcements):
-    """The announced target weights as a table: one row per decision day, weights as fractions."""
-    rows = {}
+    """The announced weights as tables with one row per decision day.
+
+    Returns (weights as fractions, holds): holds is True for a fund that was announced as
+    HOLD (version 1.1), so the simulation does not trade it. Announcements of version 1.0
+    have no HOLD: every fund is brought to its announced weight.
+    """
+    rows, holds = {}, {}
     for item in announcements:
         weights = dict.fromkeys(simulate.SYMBOLS, 0.0)
+        held = dict.fromkeys(simulate.SYMBOLS, False)
         for holding in item["allocation"]:
             weights[holding["symbol"]] = holding["weight"] / 100
+            held[holding["symbol"]] = holding.get("action") == "HOLD"
         weights[portfolio.CASH] = sum(item["cash"].values()) / 100
         rows[pd.Timestamp(item["decision_day"])] = weights
-    return pd.DataFrame(rows).T
+        holds[pd.Timestamp(item["decision_day"])] = held
+    return pd.DataFrame(rows).T, pd.DataFrame(holds).T
 
 
 def weekly_returns(results, decision_days, data):
@@ -108,16 +116,16 @@ def main():
         return
 
     data = simulate.prepare()
-    announced = announced_weights(announcements)
+    announced, holds = announced_weights(announcements)
     days = announced.index
 
     # The archived starting algorithm: version 1.0 run on the same prices (target weights,
-    # brought back to the target every week).
+    # brought back to the target every week, no hold band).
     archived = validation.strategy_weights(portfolio.load_prices(), {}).reindex(days).fillna(0)
 
     benchmark = validation.equal_weights(days)
     results = {
-        STRATEGY: simulate.simulate(announced, data),
+        STRATEGY: simulate.simulate(announced, data, holds=holds),
         ARCHIVED: simulate.simulate(archived, data),
         WEEKLY: simulate.simulate(benchmark, data),
         HOLD: simulate.simulate(benchmark.iloc[:1], data),

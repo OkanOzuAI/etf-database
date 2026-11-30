@@ -13,7 +13,13 @@ import backtest
 import config
 
 CASH = "CASH"
-VERSION = "1.0 (price only)"  # version of the algorithm, reported with every decision
+VERSION_1_0 = "1.0 (price only)"          # the starting algorithm of the competition (git tag v1.0)
+VERSION = "1.1 (price only, hold band)"    # the current version: 1.0 plus the hold rule (trade_or_hold)
+
+
+def version(decision_day):
+    """The algorithm version that makes the decision of this day."""
+    return VERSION if decision_day >= config.HOLD_BAND_FROM else VERSION_1_0
 TOLERANCE = 1e-9              # two weights that differ by less than this are counted as equal
 
 # The market of every instrument: "Türkiye" or "United States"
@@ -136,6 +142,42 @@ def weekly_weights(trend, volatility, first_day, market=MARKETS):
     return weights
 
 
+def trade_or_hold(target, current, band, market=MARKETS):
+    """Decides for every fund whether it is traded to its target this week or held as it is.
+
+    target:  the weights of ALLOCATE for this week,
+    current: the weights the portfolio has now (last week's holdings, moved by the prices),
+    band:    a fund whose target is closer than this to its current weight is held.
+    Returns a Series: True = trade to the target (BUY or SELL), False = HOLD.
+
+    A trade costs money, and a small difference to the target is not worth that cost, so
+    the fund is held. A fund is always traded when its trend ends (target 0), when it is
+    new (current 0), or when it is above the limit per fund. If holding would leave a
+    market below its minimum, every fund of that market is traded to its target.
+    With band = 0 every fund is traded to its target (version 1.0).
+    """
+    trade = (target - current).abs() >= band - TOLERANCE
+    trade |= (target <= TOLERANCE) & (current > TOLERANCE)   # trend ended: sell everything
+    trade |= (current <= TOLERANCE) & (target > TOLERANCE)   # new fund: buy its target
+    trade |= current > config.MAX_WEIGHT + TOLERANCE         # above the limit: sell down to the target
+
+    after = current.where(~trade, target)  # weights after this week's trades
+    for name in market.unique():
+        in_market = market == name
+        if after[in_market].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE:
+            trade |= in_market
+    return trade
+
+
+def actions(target, current, trade):
+    """Names the decision for every fund: BUY, SELL or HOLD ('-' for a fund that is not held and gets no weight)."""
+    names = pd.Series("HOLD", index=target.index)
+    names[trade & (target > current + TOLERANCE)] = "BUY"
+    names[trade & (target < current - TOLERANCE)] = "SELL"
+    names[(target <= TOLERANCE) & (current <= TOLERANCE)] = "-"
+    return names
+
+
 def check_rules(weights, market=MARKETS):
     """Stops with an error if a row of weights breaks one of the portfolio rules."""
     holdings = weights.drop(columns=CASH)
@@ -221,7 +263,7 @@ def main():
         config.OUTPUT_DIR / "portfolio.json",
         {
             "updated_at": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "version": VERSION,
+            "version": version(day.strftime("%Y-%m-%d")),
             "decision_day": day.strftime("%Y-%m-%d"),
             # the last day with a price in each market when the decision was made
             "data_until": {
