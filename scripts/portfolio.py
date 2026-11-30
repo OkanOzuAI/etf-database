@@ -153,7 +153,9 @@ def trade_or_hold(target, current, band, market=MARKETS):
     A trade costs money, and a small difference to the target is not worth that cost, so
     the fund is held. A fund is always traded when its trend ends (target 0), when it is
     new (current 0), or when it is above the limit per fund. If holding would leave a
-    market below its minimum, every fund of that market is traded to its target.
+    market below its minimum, every fund of that market is traded to its target. If holding
+    would leave more cash than the target cash plus the band (for example after the sale of a
+    fund whose trend ended), every fund below its target is bought to its target.
     With band = 0 every fund is traded to its target (version 1.0).
     """
     trade = (target - current).abs() >= band - TOLERANCE
@@ -166,6 +168,12 @@ def trade_or_hold(target, current, band, market=MARKETS):
         in_market = market == name
         if after[in_market].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE:
             trade |= in_market
+
+    # The money of the sales is invested: if holding would leave more cash than the target
+    # cash plus the band, the funds below their targets are bought too.
+    after = current.where(~trade, target)
+    if target.sum() - after.sum() >= band - TOLERANCE:
+        trade |= target > current + TOLERANCE
     return trade
 
 

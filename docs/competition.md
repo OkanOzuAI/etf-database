@@ -45,7 +45,7 @@ Later announcements are listed in [`archive/announcements/README.md`](../archive
 | Version | Used for the decisions | Code | What it does |
 |---|---|---|---|
 | **1.0 (price only)**: the archived starting algorithm | November 13 to November 27, 2026 | git tag `v1.0` (commit `fd4d707`) | Target weights of ALLOCATE ([`portfolio_rules.md`](portfolio_rules.md)); every week each fund is brought back to its target. |
-| **1.1 (price only, hold band)** | from December 4, 2026 | commit `6008f3d` and later | The same target weights. A fund whose target is closer than 2 percentage points to its current weight is held instead of traded (section 3). |
+| **1.1 (price only, hold band)** | from December 4, 2026 | the commit of November 30, 2026 that adds the last step of the hold rule, and later | The same target weights. A fund whose target is closer than 2 percentage points to its current weight is held instead of traded (section 3). |
 
 The settings of version 1.0 are in `scripts/config.py` at the tag `v1.0`: 50/200-day moving averages, volatility of 63 days with a floor of 10%, at most 20% per fund, at least 20% per market, 0.1% commission. Version 1.1 adds `HOLD_BAND = 0.02` and `HOLD_BAND_FROM = "2026-12-04"`; nothing else in the decision changed.
 
@@ -55,21 +55,23 @@ The archived starting algorithm is run on the same new prices next to the announ
 
 | Date of the change | First decision | Change | Why | Data used |
 |---|---|---|---|---|
-| November 30, 2026 | December 4, 2026 | **Hold rule (version 1.1).** For every fund the current weight (last week's holdings, moved by the prices, valued with the prices known on the decision day) is compared with the target. If they differ by less than 2 percentage points, the fund is held. A fund is still always traded when its trend ends (target 0), when it is new, when it is above the limit per fund, or when holding would leave its market below the minimum. | Feedback in class: a decision to buy, hold or sell should follow a reason. Version 1.0 traded every small difference every week: for example on November 27 it made ten trades, the largest 1.9 points. A trade costs 0.1% (0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that. | Prices until November 27, 2026. The same historical validation as Phase 3, with the hold band 0, 1, 2, 3 and 5 points (table below). |
+| November 30, 2026 | December 4, 2026 | **Hold rule (version 1.1).** For every fund the current weight (last week's holdings, moved by the prices, valued with the prices known on the decision day) is compared with the target. If they differ by less than 2 percentage points, the fund is held. A fund is still always traded when its trend ends (target 0), when it is new, when it is above the limit per fund, or when holding would leave its market below the minimum. If holding would leave more than 2 points of cash beyond the target cash (for example after the sale of a fund whose trend ended), every fund below its target is bought to its target, so the money of the sales is invested. | Feedback in class: a decision to buy, hold or sell should follow a reason. Version 1.0 traded every small difference every week: for example on November 27 it made ten trades, the largest 1.9 points. A trade costs 0.1% (0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that. | Prices until November 27, 2026. The same historical validation as Phase 3, with the hold band 0, 1, 2, 3 and 5 points (table below). |
 | November 30, 2026 | (reporting only) | Equal weights are rounded in a fixed order (`portfolio.round_to_total`). Before, the last hundredth of a percent could go to a different one of several funds with exactly the same weight from one run to the next. | So that a decision computed again gives exactly the same numbers. | — |
-| November 30, 2026 | (reporting only) | Weekly announcements and their prices are archived; live results are computed (`announce.py`, `live.py`); the site shows the trades of each decision and a Live view. | Phase 5 asks for intact weekly announcements, a change log and live results. | — |
+| November 30, 2026 | (reporting only) | Weekly announcements and their prices are archived; live results are computed (`announce.py`, `live.py`); the site shows the trades of each decision and a Live view; `worksheet.py` writes an Excel workbook to check a decision by hand. | Phase 5 asks for intact weekly announcements, a change log and live results; the instructor asked to be able to check a decision without the code. | — |
 
 **Evidence for the hold band** (whole period September 19, 2022 to November 27, 2026, 10,000 lira, same rules and costs; `public/data/validation.json`, sensitivity table):
 
-| Hold band | Total return | Volatility | Max drawdown | Turnover / year | Costs paid | Cash on average |
-|---|---:|---:|---:|---:|---:|---:|
-| 0 points (version 1.0) | 372.73% | 8.98% | −6.22% | 2.92 | ₺675.62 | 0.33% |
-| 1 point | 372.69% | 8.93% | −6.28% | 1.69 | ₺394.61 | 1.34% |
-| **2 points (version 1.1)** | **378.03%** | **8.84%** | **−5.96%** | **1.34** | **₺317.55** | **2.41%** |
-| 3 points | 364.74% | 8.85% | −6.40% | 1.24 | ₺298.79 | 4.72% |
-| 5 points | 375.48% | 9.24% | −7.54% | 1.02 | ₺250.04 | 4.71% |
+| Hold band | Total return | Volatility | Max drawdown | Turnover / year | Costs paid | Cash on average | Türkiye on average |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 points (version 1.0) | 372.73% | 8.98% | −6.22% | 2.92 | ₺675.62 | 0.33% | 60.27% |
+| 1 point | 381.73% | 9.07% | −6.18% | 1.80 | ₺424.03 | 0.20% | 60.85% |
+| **2 points (version 1.1)** | **383.76%** | **9.14%** | **−6.14%** | **1.45** | **₺345.85** | **0.24%** | **62.06%** |
+| 3 points | 386.45% | 9.19% | −7.28% | 1.33 | ₺325.58 | 0.40% | 64.01% |
+| 5 points | 406.00% | 9.46% | −8.28% | 1.22 | ₺306.55 | 0.51% | 66.16% |
 
-How the band was chosen: the costs and the turnover fall steadily as the band grows; that is the reason for the rule. The total returns move up and down by a few points between bands, which is mostly noise over four years, so they were not used to choose. Above 2 points the money that the held funds do not need stays in cash much more often (4.7% of the portfolio on average at 3 points, without interest). 2 points halves the costs while cash stays small. In the rolling validation the walk-forward strategy with the hold band returned 176.60% over all test windows (168.20% without it).
+How the band was chosen: the costs and the turnover fall steadily as the band grows; that is the reason for the rule. A wider band also lets the portfolio drift further from its targets: with 3 and 5 points the Turkish funds that rose kept a larger share (64% and 66% on average) and the maximum drawdown grew (−7.28% and −8.28%). Their higher returns come from this drift, which the algorithm did not choose, so they were not used to decide. 2 points is the widest band that halves the costs without a larger drawdown. In the rolling validation (same test windows as in Phase 3) the fixed setting returned 173.81% with the hold band and 168.20% without it.
+
+A first version of the rule (tested on the same day, not used for any decision) did not have the last step: the money of a sale stayed in cash when the other funds were held. On November 20 it would have kept about 10% of the portfolio in cash without interest. The step that invests this money was added before the rule was used.
 
 ## 4. Live results
 

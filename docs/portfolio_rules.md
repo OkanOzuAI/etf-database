@@ -39,7 +39,7 @@ This file describes the price-only algorithm of Phase 2: the rules of the portfo
 - *Prediction of the risk.* The volatility of the last 63 days is a good prediction of the volatility of the next weeks, because calm and turbulent periods last.
 - *Optimization.* Mean-variance optimization chooses the weights that give the highest expected return for the risk taken. If the correlations between the funds are left out, the best weight of a fund is in proportion to expected return / variance = μ / σ². If every fund in an uptrend is predicted to have the same return per unit of risk (the same Sharpe ratio s, so μ = s · σ), this becomes s · σ / σ² = s / σ: **the weight is in proportion to 1 / volatility**, exactly step 2 of `ALLOCATE`. A fund in a downtrend has μ = 0, so its weight is 0. The limits (20% per fund, 20% per market) are the constraints of this optimization.
 
-**When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **held**; otherwise it is **bought or sold** to its target. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
+**When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **held**; otherwise it is **bought or sold** to its target. When a sale (for example of a fund whose trend ended) would leave more than 2 points of cash, the funds below their targets are bought too, so the money does not wait in cash without interest. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
 
 ## 2. Weekly decision procedure
 
@@ -109,6 +109,8 @@ TRADE_OR_HOLD(target, current):                       # version 1.1, BAND = 2 pe
     for each market m:
         if sum over i in m of (target[i] if trade[i] else current[i]) < MIN_MARKET_WEIGHT:
             trade[i] = true for every i in m                # the whole market goes to its targets
+    if sum(target) - sum(target[i] if trade[i] else current[i]) >= BAND:
+        trade[i] = true for every i with target[i] > current[i]   # invest the money of the sales
     for each instrument i:
         new[i] = target[i] if trade[i] else current[i]
         action[i] = BUY if new[i] > current[i], SELL if new[i] < current[i], else HOLD

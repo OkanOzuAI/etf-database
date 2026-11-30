@@ -31,6 +31,7 @@ Phase 4 (extension with information other than prices) is not part of this versi
 | Archived algorithm versions and change log | git tag `v1.0`; [`docs/competition.md`](docs/competition.md) sections 2 and 3 |
 | Live results, starting algorithm against the current one | [`scripts/live.py`](scripts/live.py), `public/data/live.json`, the Live view of the site |
 | Reproducing a weekly allocation | [`scripts/reproduce.py`](scripts/reproduce.py) and [`docs/competition.md`](docs/competition.md) section 5 |
+| Checking a weekly decision by hand, without Python | [`docs/worksheets/decision_2026-11-20.xlsx`](docs/worksheets/decision_2026-11-20.xlsx): every step as an Excel formula, written by [`scripts/worksheet.py`](scripts/worksheet.py) |
 | Everything step by step, with code and results | [`notebook/analysis.ipynb`](notebook/analysis.ipynb) (Phases 1 and 2), [`notebook/validation.ipynb`](notebook/validation.ipynb) (Phase 3) |
 
 ## Investment universe
@@ -77,6 +78,7 @@ The list is in `scripts/config.py`. For a Turkish fund the symbol is its TEFAS f
 | `scripts/announce.py` | Step 7: archives each new weekly decision and its prices → `archive/` |
 | `scripts/live.py` | Step 8: live competition results → `public/data/live.json` |
 | `scripts/reproduce.py` | Computes an announced decision again from its archived prices |
+| `scripts/worksheet.py` | Writes an Excel workbook that repeats one decision with formulas → `docs/worksheets/` |
 | `run_all.py` | Runs the eight steps in order |
 | `scripts/describe_data.py` | Writes the instrument table `docs/instruments.csv` |
 | `scripts/runtime_test.py` | Measures the runtime of the algorithm for growing inputs |
