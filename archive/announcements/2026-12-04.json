@@ -1,0 +1,163 @@
+{
+  "developer": "OkanOzuAI",
+  "submitted_at": "2026-12-05T09:41:24Z",
+  "published_on": "https://etf-database.vercel.app",
+  "commit": null,
+  "decision_day": "2026-12-04",
+  "data_until": {
+    "United States": "2026-12-04",
+    "Türkiye": "2026-12-04"
+  },
+  "algorithm_version": "1.1 (price only, hold band)",
+  "settings": {
+    "sma_short": 50,
+    "sma_long": 200,
+    "vol_window": 63,
+    "vol_floor": 0.1,
+    "max_weight": 0.2,
+    "min_market_weight": 0.2
+  },
+  "effective_window": {
+    "orders_on": "2026-12-07",
+    "until": "the orders of the next weekly decision"
+  },
+  "report_currency": "TRY",
+  "usdtry": 50.9838,
+  "allocation": [
+    {
+      "symbol": "SPY",
+      "name": "S&P 500",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 6.91,
+      "target": 6.99,
+      "action": "HOLD",
+      "weight": 6.91
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Nasdaq 100",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 4.45,
+      "target": 4.43,
+      "action": "HOLD",
+      "weight": 4.45
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 8.04,
+      "target": 8.21,
+      "action": "HOLD",
+      "weight": 8.04
+    },
+    {
+      "symbol": "EFA",
+      "name": "Developed markets (ex-US)",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 8.14,
+      "target": 8.19,
+      "action": "HOLD",
+      "weight": 8.14
+    },
+    {
+      "symbol": "FUS",
+      "name": "US dollar Treasury bills (QNB)",
+      "type": "ETF",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.8,
+      "target": 13.98,
+      "action": "HOLD",
+      "weight": 13.8
+    },
+    {
+      "symbol": "AFA",
+      "name": "US stocks (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 8.24,
+      "target": 7.63,
+      "action": "HOLD",
+      "weight": 8.24
+    },
+    {
+      "symbol": "TI6",
+      "name": "Lira bonds (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.85,
+      "target": 13.97,
+      "action": "HOLD",
+      "weight": 13.85
+    },
+    {
+      "symbol": "AKE",
+      "name": "US dollar Eurobonds (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.62,
+      "target": 13.97,
+      "action": "HOLD",
+      "weight": 13.62
+    },
+    {
+      "symbol": "DLY",
+      "name": "Lira money market (Deniz Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.82,
+      "target": 13.97,
+      "action": "HOLD",
+      "weight": 13.82
+    },
+    {
+      "symbol": "TI7",
+      "name": "Balanced mixed fund (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 9.13,
+      "target": 8.66,
+      "action": "HOLD",
+      "weight": 9.13
+    }
+  ],
+  "market_totals": {
+    "United States": 27.54,
+    "Türkiye": 72.46
+  },
+  "cash": {
+    "TRY": 0.0,
+    "USD": 0.0
+  },
+  "total": 100.0,
+  "explanation": {
+    "signals": "10 of 20 funds were in an uptrend (50-day average above the 200-day average): SPY, QQQ, DIA, EFA, FUS, AFA, TI6, AKE, DLY, TI7. Not in an uptrend: IWM, EEM, TUR, GLD, SLV, TLT, ZBB, FGA, FGS, TI2. Funds in an uptrend get a weight in proportion to 1 / volatility, at most 20% each, and each market keeps at least 20%. Hold rule: a fund closer than 2 percentage points to its target is held, not traded.",
+    "changes": [
+      "HOLD SPY at 6.91% (target 6.99%, closer than 2 points)",
+      "HOLD QQQ at 4.45% (target 4.43%, closer than 2 points)",
+      "HOLD DIA at 8.04% (target 8.21%, closer than 2 points)",
+      "HOLD EFA at 8.14% (target 8.19%, closer than 2 points)",
+      "HOLD FUS at 13.80% (target 13.98%, closer than 2 points)",
+      "HOLD AFA at 8.24% (target 7.63%, closer than 2 points)",
+      "HOLD TI6 at 13.85% (target 13.97%, closer than 2 points)",
+      "HOLD AKE at 13.62% (target 13.97%, closer than 2 points)",
+      "HOLD DLY at 13.82% (target 13.97%, closer than 2 points)",
+      "HOLD TI7 at 9.13% (target 8.66%, closer than 2 points)"
+    ]
+  },
+  "hold_band": 0.02
+}
