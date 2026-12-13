@@ -1,0 +1,152 @@
+{
+  "developer": "OkanOzuAI",
+  "submitted_at": "2026-12-13T15:03:37Z",
+  "published_on": "https://etf-database.vercel.app",
+  "commit": null,
+  "decision_day": "2026-12-11",
+  "data_until": {
+    "United States": "2026-12-11",
+    "Türkiye": "2026-12-11"
+  },
+  "algorithm_version": "1.1 (price only, hold band)",
+  "settings": {
+    "sma_short": 50,
+    "sma_long": 200,
+    "vol_window": 63,
+    "vol_floor": 0.1,
+    "max_weight": 0.2,
+    "min_market_weight": 0.2
+  },
+  "effective_window": {
+    "orders_on": "2026-12-14",
+    "until": "the orders of the next weekly decision"
+  },
+  "report_currency": "TRY",
+  "usdtry": 51.1839,
+  "allocation": [
+    {
+      "symbol": "SPY",
+      "name": "S&P 500",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 6.75,
+      "target": 7.39,
+      "action": "BUY",
+      "weight": 7.39
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Nasdaq 100",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 4.4,
+      "target": 4.75,
+      "action": "BUY",
+      "weight": 4.75
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 7.83,
+      "target": 8.6,
+      "action": "BUY",
+      "weight": 8.6
+    },
+    {
+      "symbol": "FUS",
+      "name": "US dollar Treasury bills (QNB)",
+      "type": "ETF",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.89,
+      "target": 15.36,
+      "action": "BUY",
+      "weight": 15.36
+    },
+    {
+      "symbol": "AFA",
+      "name": "US stocks (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 8.17,
+      "target": 8.35,
+      "action": "BUY",
+      "weight": 8.35
+    },
+    {
+      "symbol": "TI6",
+      "name": "Lira bonds (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 14.03,
+      "target": 15.36,
+      "action": "BUY",
+      "weight": 15.36
+    },
+    {
+      "symbol": "AKE",
+      "name": "US dollar Eurobonds (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.82,
+      "target": 15.36,
+      "action": "BUY",
+      "weight": 15.36
+    },
+    {
+      "symbol": "DLY",
+      "name": "Lira money market (Deniz Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 13.98,
+      "target": 15.36,
+      "action": "BUY",
+      "weight": 15.36
+    },
+    {
+      "symbol": "TI7",
+      "name": "Balanced mixed fund (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 9.17,
+      "target": 9.47,
+      "action": "BUY",
+      "weight": 9.47
+    }
+  ],
+  "market_totals": {
+    "United States": 20.74,
+    "Türkiye": 79.26
+  },
+  "cash": {
+    "TRY": 0.0,
+    "USD": 0.0
+  },
+  "total": 100.0,
+  "explanation": {
+    "signals": "9 of 20 funds were in an uptrend (50-day average above the 200-day average): SPY, QQQ, DIA, FUS, AFA, TI6, AKE, DLY, TI7. Not in an uptrend: IWM, EFA, EEM, TUR, GLD, SLV, TLT, ZBB, FGA, FGS, TI2. Funds in an uptrend get a weight in proportion to 1 / volatility, at most 20% each, and each market keeps at least 20%. Hold rule: a fund closer than 2 percentage points to its target is held, not traded.",
+    "changes": [
+      "BUY SPY: 6.75% -> 7.39% (target 7.39%)",
+      "BUY QQQ: 4.40% -> 4.75% (target 4.75%)",
+      "BUY DIA: 7.83% -> 8.60% (target 8.60%)",
+      "SELL EFA: 7.96% -> 0.00% (target 0.00%), its trend ended",
+      "BUY FUS: 13.89% -> 15.36% (target 15.36%)",
+      "BUY AFA: 8.17% -> 8.35% (target 8.35%)",
+      "BUY TI6: 14.03% -> 15.36% (target 15.36%)",
+      "BUY AKE: 13.82% -> 15.36% (target 15.36%)",
+      "BUY DLY: 13.98% -> 15.36% (target 15.36%)",
+      "BUY TI7: 9.17% -> 9.47% (target 9.47%)"
+    ]
+  },
+  "hold_band": 0.02
+}
