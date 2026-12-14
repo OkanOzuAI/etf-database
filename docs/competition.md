@@ -6,7 +6,7 @@ This file describes Phase 5: how the weekly decisions are announced and archived
 |---|---|
 | Weekly announcements, as first published | [`archive/announcements/`](../archive/announcements/README.md) |
 | Prices each decision was made with | `archive/data/<decision day>/` |
-| The weekly decision (BUY, SELL or HOLD for every fund) | [`scripts/decide.py`](../scripts/decide.py) → `public/data/decision.json` |
+| The weekly decision (BUY, SELL or KEEP for every fund; KEEP was called HOLD until December 11, 2026) | [`scripts/decide.py`](../scripts/decide.py) → `public/data/decision.json` |
 | Archiving the announcements | [`scripts/announce.py`](../scripts/announce.py) |
 | Live results against the benchmarks | [`scripts/live.py`](../scripts/live.py) → `public/data/live.json`, and the **Live** view of the site |
 | Computing an announced decision again | [`scripts/reproduce.py`](../scripts/reproduce.py) |
@@ -30,7 +30,7 @@ Each announcement has the fields asked for in the project description:
 | Intended effective window | `effective_window`: orders on the first weekday after the decision, held until the orders of the next decision |
 | Complete allocation | `allocation`: every holding with its market, currency and weight; from version 1.1 also its current weight, target and action |
 | Market totals, cash by currency | `market_totals`, `cash` (TRY and USD) |
-| Explanation of signals and changes | `explanation`: the funds in an uptrend, and the changes against the decision before: in version 1.0 every fund added or removed and every weight that moved by 1 point or more; from version 1.1 the BUY, SELL or HOLD of every fund with its current weight and target |
+| Explanation of signals and changes | `explanation`: the funds in an uptrend, and the changes against the decision before: in version 1.0 every fund added or removed and every weight that moved by 1 point or more; from version 1.1 the BUY, SELL or HOLD (from version 1.2: KEEP) of every fund with its current weight and target |
 
 | Decision day | Published (UTC) | Version | Türkiye | United States | Cash |
 |---|---|---|---:|---:|---:|
@@ -76,7 +76,7 @@ A first version of the rule (tested on the same day, not used for any decision) 
 
 ## 4. Live results
 
-`scripts/live.py` simulates the announced decisions with the same function, prices, costs and settlement rules as the historical validation (`scripts/simulate.py`), from the first orders of the competition (November 16, 2026). A fund that was announced as HOLD is not traded. Next to it run, with the same capital on the same day:
+`scripts/live.py` simulates the announced decisions with the same function, prices, costs and settlement rules as the historical validation (`scripts/simulate.py`), from the first orders of the competition (November 16, 2026). A fund that was announced as HOLD or KEEP is not traded. Next to it run, with the same capital on the same day:
 
 - the archived starting algorithm (version 1.0) on the same prices,
 - equal weights rebalanced weekly, and equal weights bought once and held.

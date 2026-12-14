@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { formatNumber, formatRate } from "@/lib/format";
 import type { Params, Portfolio } from "@/lib/types";
+import { ALGORITHM_NAME, ALGORITHM_SENTENCE, Steps } from "./Algorithm";
+import Card from "./Card";
 
 // The addresses the data is downloaded from. <SYMBOL> stands for a symbol such as SPY or QQQ.
 const YAHOO_URL = "https://query1.finance.yahoo.com/v8/finance/chart/<SYMBOL>";
@@ -19,14 +21,20 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+// A formula: every line on its own line, in a font that shows the symbols clearly
+function Formula({ children }: { children: ReactNode }) {
+  return <p className="font-serif leading-7">{children}</p>;
+}
+
 type Props = {
   params: Params; // settings of the pipeline (summary.json)
   settings: Portfolio["settings"]; // settings of the portfolio algorithm (portfolio.json)
+  band: number; // hold band of the decision (decision.json), a rate
 };
 
 // Method view: data sources, cleaning steps, the portfolio rules, the trend signal and the assumptions.
 // The numbers (years, SMA days, limits, commission, capital) come from the settings in the JSON files.
-export default function Method({ params, settings }: Props) {
+export default function Method({ params, settings, band }: Props) {
   const short = params.sma_short;
   const long = params.sma_long;
   const capital = formatNumber(params.initial_capital, 0);
@@ -39,6 +47,73 @@ export default function Method({ params, settings }: Props) {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Method</h1>
         <p className="mt-2 max-w-3xl text-ink-2">Where the data comes from and how the numbers on this site are calculated.</p>
       </header>
+
+      {/* ---- The main algorithm: the same five steps as in the Portfolio view, with their formulas ---- */}
+      <Card
+        title={`Our main algorithm: ${ALGORITHM_NAME}`}
+        description={`${ALGORITHM_SENTENCE} P is the price of fund i, t is the decision day, and r is a daily return.`}
+      >
+        <Steps
+          items={[
+            {
+              name: "Trend",
+              rule: `A fund is rising if its ${settings.sma_short}-day average price is above its ${settings.sma_long}-day average. If not, its weight is 0.`,
+              result: (
+                <Formula>
+                  SMA<sub>n</sub> = (P<sub>t</sub> + P<sub>t−1</sub> + … + P<sub>t−n+1</sub>) / n
+                  <br />
+                  {`rising: SMA`}<sub>{settings.sma_short}</sub>{` > SMA`}<sub>{settings.sma_long}</sub>
+                </Formula>
+              ),
+            },
+            {
+              name: "Risk",
+              rule: `The yearly volatility of the last ${settings.vol_window} daily returns, counted as at least ${formatRate(settings.vol_floor)}.`,
+              result: (
+                <Formula>
+                  r<sub>t</sub> = P<sub>t</sub> / P<sub>t−1</sub> − 1
+                  <br />σ<sub>i</sub>{` = √252 × standard deviation of the last ${settings.vol_window} r`}
+                </Formula>
+              ),
+            },
+            {
+              name: "Weight",
+              rule: "Calmer funds get more. The weights of all rising funds add up to 100%.",
+              result: (
+                <Formula>
+                  score<sub>i</sub> = 1 / max(σ<sub>i</sub>{`, ${formatRate(settings.vol_floor)})`}
+                  <br />w<sub>i</sub> = score<sub>i</sub> / sum of all scores
+                </Formula>
+              ),
+            },
+            {
+              name: "Limits",
+              rule: "No single fund decides the result, and the portfolio stays in both markets.",
+              result: (
+                <Formula>
+                  w<sub>i</sub>{` ≤ ${maxWeight} for every fund`}
+                  <br />
+                  {`sum of w`}<sub>i</sub>{` in a market ≥ ${minMarket}`}
+                </Formula>
+              ),
+            },
+            {
+              name: "Trade or keep",
+              rule: "A small trade costs more than it is worth. Smaller trades are made only to keep a market at its minimum or to invest the money of a sale.",
+              result: (
+                <Formula>
+                  {`trade if |target − current| ≥ ${band * 100} points,`}
+                  <br />
+                  or if the trend ended; otherwise keep
+                </Formula>
+              ),
+            },
+          ]}
+        />
+        <p className="mt-4 text-sm font-semibold">
+          Buy and hold is not our algorithm. It is one of the two benchmarks the project asks for.
+        </p>
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Section title="Data sources and download">
@@ -95,7 +170,7 @@ export default function Method({ params, settings }: Props) {
         </Section>
 
         <Section title="Signal label">
-          <li>{"BUY: the signal turned on at the last close. HOLD: the signal was already on. SELL: the signal turned off at the last close. WAIT: the signal was already off, so the rule says stay in cash."}</li>
+          <li>{"BUY: the signal turned on at the last close. KEEP: the signal was already on. SELL: the signal turned off at the last close. WAIT: the signal was already off, so the rule says stay in cash."}</li>
           <li>{"The label only repeats what the SMA rule says for the latest data. It is not investment advice."}</li>
         </Section>
 

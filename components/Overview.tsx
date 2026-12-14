@@ -12,7 +12,7 @@ const WINDOWS: TrailingKey[] = ["1M", "YTD", "1Y", "5Y", "ALL"];
 // ---- The four signal labels and what each one means (the legend under the table) ----
 const SIGNALS: { label: SignalLabel; meaning: string }[] = [
   { label: "BUY", meaning: "the signal turned on at the last close" },
-  { label: "HOLD", meaning: "the signal was already on" },
+  { label: "KEEP", meaning: "the signal was already on" },
   { label: "SELL", meaning: "the signal turned off at the last close" },
   { label: "WAIT", meaning: "the signal was already off (stay in cash)" },
 ];

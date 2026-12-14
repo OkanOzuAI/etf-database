@@ -16,12 +16,12 @@ const HEAD = "px-2.5 py-2 text-xs font-medium whitespace-nowrap text-ink-2";
 const ACTION_LOOK: Record<Action, { sign: string; className: string }> = {
   BUY: { sign: "▲", className: "text-good-text" },
   SELL: { sign: "▼", className: "text-critical-text" },
-  HOLD: { sign: "=", className: "text-ink-2" },
+  KEEP: { sign: "=", className: "text-ink-2" },
   "-": { sign: "", className: "text-ink-2" },
 };
 
 // Table of the weekly decision: for every fund its current weight, its target, the action
-// (BUY, SELL or HOLD) and the weight after the trades, which is the announced weight.
+// (BUY, SELL or KEEP) and the weight after the trades, which is the announced weight.
 export default function DecisionTable({ decision, colors }: Props) {
   const band = decision.hold_band * 100;
   const rows = decision.rows
@@ -34,12 +34,12 @@ export default function DecisionTable({ decision, colors }: Props) {
       title={`Trades of the decision of ${formatDate(decision.decision_day)}`}
       description={
         band > 0
-          ? `Current: the weight a fund has now. Target: the weight the algorithm wants. A fund is bought or sold if its target is at least ${band} percentage points away from its current weight, if its trend ended, if it is new, or if it is above the limit; otherwise it is held, because a small trade costs more than it is worth. If holding would leave a market below its minimum, that market's funds are traded too, and if the sales would leave more than ${band} points in cash, the funds below their targets are bought. Weight: after the trades; this is the announced weight.`
+          ? `Current: the weight a fund has now. Target: the weight the algorithm wants. A fund is bought or sold if its target is at least ${band} percentage points away from its current weight, if its trend ended, if it is new, or if it is above the limit; otherwise it is kept, because a small trade costs more than it is worth. If keeping would leave a market below its minimum, that market's funds are traded too, and if the sales would leave more than ${band} points in cash, the funds below their targets are bought. Weight: after the trades; this is the announced weight.`
           : "Current: the weight a fund has now. Target: the weight the algorithm wants. Version 1.0 brings every fund back to its target every week, so every difference is bought or sold. Weight: after the trades; this is the announced weight."
       }
     >
       <p className="mb-3 text-sm text-ink-2">
-        {`Algorithm version ${decision.version}: ${count("BUY")} buy, ${count("SELL")} sell, ${count("HOLD")} hold.`}
+        {`Algorithm version ${decision.version}: ${count("BUY")} buy, ${count("SELL")} sell, ${count("KEEP")} keep.`}
       </p>
       <Table>
         <thead>

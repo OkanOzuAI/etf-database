@@ -20,6 +20,7 @@ VERSION = "1.1 (price only, hold band)"    # the current version: 1.0 plus the h
 def version(decision_day):
     """The algorithm version that makes the decision of this day."""
     return VERSION if decision_day >= config.HOLD_BAND_FROM else VERSION_1_0
+MARKET_MINIMUM = "needed for the market minimum"  # reason of a trade, used in two places
 TOLERANCE = 1e-9              # two weights that differ by less than this are counted as equal
 
 # The market of every instrument: "Türkiye" or "United States"
@@ -93,16 +94,23 @@ def fill_market(weights, in_market, need, uptrend, volatility):
     return weights
 
 
+def scores(uptrend, volatility):
+    """Score of every fund: 1 / volatility for an instrument in an uptrend, 0 for the others.
+
+    A volatility below VOL_FLOOR is counted as VOL_FLOOR. Without this a very calm
+    fund (for example a money market fund) would take almost the whole portfolio.
+    """
+    return (1 / volatility.clip(lower=config.VOL_FLOOR)).where(uptrend, 0).fillna(0)
+
+
 def allocate(uptrend, volatility, market):
     """Turns the signals of one decision day into portfolio weights.
 
     All three inputs have one value per instrument. The weights that come back add
     up to 1 or less; what is not given to an instrument stays in cash.
     """
-    # 1) Score: 1 / volatility for an instrument in an uptrend, 0 for the others.
-    #    A volatility below VOL_FLOOR is counted as VOL_FLOOR. Without this a very calm
-    #    fund (for example a money market fund) would take almost the whole portfolio.
-    score = (1 / volatility.clip(lower=config.VOL_FLOOR)).where(uptrend, 0).fillna(0)
+    # 1) Score: 1 / volatility for an instrument in an uptrend, 0 for the others
+    score = scores(uptrend, volatility)
 
     # 2) Weights in proportion to the scores (all zero if nothing is in an uptrend)
     weights = score / score.sum() if score.sum() > 0 else score
@@ -142,13 +150,14 @@ def weekly_weights(trend, volatility, first_day, market=MARKETS):
     return weights
 
 
-def trade_or_hold(target, current, band, market=MARKETS):
-    """Decides for every fund whether it is traded to its target this week or held as it is.
+def trade_reasons(target, current, band, market=MARKETS):
+    """Decides for every fund whether it is traded to its target this week or kept as it is, and why.
 
     target:  the weights of ALLOCATE for this week,
     current: the weights the portfolio has now (last week's holdings, moved by the prices),
-    band:    a fund whose target is closer than this to its current weight is held.
-    Returns a Series: True = trade to the target (BUY or SELL), False = HOLD.
+    band:    a fund whose target is closer than this to its current weight is kept.
+    Returns a Series: the reason of the trade to the target (BUY or SELL), or "" = KEEP.
+    A fund with more than one reason gets the first one.
 
     A trade costs money, and a small difference to the target is not worth that cost, so
     the fund is held. A fund is always traded when its trend ends (target 0), when it is
@@ -160,28 +169,39 @@ def trade_or_hold(target, current, band, market=MARKETS):
     minimum, every fund is traded to its target.
     With band = 0 every fund is traded to its target (version 1.0).
     """
-    trade = (target - current).abs() >= band - TOLERANCE
-    trade |= (target <= TOLERANCE) & (current > TOLERANCE)   # trend ended: sell everything
-    trade |= (current <= TOLERANCE) & (target > TOLERANCE)   # new fund: buy its target
-    trade |= current > config.MAX_WEIGHT + TOLERANCE         # above the limit: sell down to the target
+    reason = pd.Series("", index=target.index)
 
-    after = current.where(~trade, target)  # weights after this week's trades
+    def trade(funds, why):
+        """Trades these funds. A fund that is already traded keeps its first reason."""
+        reason[funds & (reason == "")] = why
+
+    trade((target <= TOLERANCE) & (current > TOLERANCE), "trend ended")     # sell everything
+    trade((current <= TOLERANCE) & (target > TOLERANCE), "new uptrend")     # new fund: buy its target
+    trade(current > config.MAX_WEIGHT + TOLERANCE, "above the limit")       # sell down to the target
+    trade((target - current).abs() >= band - TOLERANCE, f"{band * 100:g} points or more from the target")
+
+    after = current.where(reason == "", target)  # weights after this week's trades
     for name in market.unique():
         in_market = market == name
         if after[in_market].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE:
-            trade |= in_market
+            trade(in_market, MARKET_MINIMUM)
 
     # The money of the sales is invested: if holding would leave more cash than the target
     # cash plus the band, the funds below their targets are bought too.
-    after = current.where(~trade, target)
+    after = current.where(reason == "", target)
     if target.sum() - after.sum() >= band - TOLERANCE:
-        trade |= target > current + TOLERANCE
+        trade(target > current + TOLERANCE, "invests the money of a sale")
 
-    after = weights_after(target, current, trade)
+    after = weights_after(target, current, reason != "")
     for name in market.unique():
         if after[market == name].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE:
-            trade[:] = True  # the rule cannot keep the minimum: trade like version 1.0
-    return trade
+            reason[reason == ""] = MARKET_MINIMUM  # the rule cannot keep the minimum: trade like version 1.0
+    return reason
+
+
+def trade_or_hold(target, current, band, market=MARKETS):
+    """True for a fund that is traded to its target, False for a fund that is kept (see trade_reasons)."""
+    return trade_reasons(target, current, band, market) != ""
 
 
 def weights_after(target, current, trade):
@@ -201,8 +221,11 @@ def weights_after(target, current, trade):
 
 
 def actions(target, current, trade):
-    """Names the decision for every fund: BUY, SELL or HOLD ('-' for a fund that is not held and gets no weight)."""
-    names = pd.Series("HOLD", index=target.index)
+    """Names the decision for every fund: BUY, SELL or KEEP ('-' for a fund that is not held and gets no weight).
+
+    KEEP was called HOLD until version 1.1. It got a new name, because HOLD was read as "buy and hold".
+    """
+    names = pd.Series("KEEP", index=target.index)
     names[trade & (target > current + TOLERANCE)] = "BUY"
     names[trade & (target < current - TOLERANCE)] = "SELL"
     names[(target <= TOLERANCE) & (current <= TOLERANCE)] = "-"
@@ -266,6 +289,14 @@ def main():
     previous = to_percent(weights.iloc[-2])
     rate = backtest.load_clean(config.FX_NAME)["adj_close"]  # lira per US dollar
 
+    # The steps of the decision, shown on the site: both averages, the score, and the weight before the limits
+    averages = {
+        symbol: backtest.add_signals(pd.DataFrame({"adj_close": price.loc[:day]})).iloc[-1]
+        for symbol, price in prices.items()
+    }
+    score = scores(trend.loc[day], volatility.loc[day])
+    score_sum = score.sum()
+
     holdings = [
         {
             "symbol": symbol,
@@ -277,6 +308,11 @@ def main():
             "change": round(float(last[symbol] - previous[symbol]), 2),  # against the week before
             "uptrend": bool(trend.loc[day, symbol]),
             "volatility": round(float(volatility.loc[day, symbol] * 100), 2),
+            "price": round(float(averages[symbol]["price"]), backtest.PRICE_DECIMALS),
+            "sma_short": round(float(averages[symbol]["sma_short"]), backtest.PRICE_DECIMALS),
+            "sma_long": round(float(averages[symbol]["sma_long"]), backtest.PRICE_DECIMALS),
+            "score": round(float(score[symbol]), 4),
+            "weight_before_limits": round(float(score[symbol] / score_sum * 100), 2) if score_sum > 0 else 0.0,
         }
         for symbol, info in config.SYMBOLS.items()
     ]
@@ -316,6 +352,7 @@ def main():
                 "max_weight": config.MAX_WEIGHT,
                 "min_market_weight": config.MIN_MARKET_WEIGHT,
             },
+            "score_sum": round(float(score_sum), 4),
             "holdings": holdings,
             "cash": float(last[CASH]),
             "totals": history[-1]["totals"],

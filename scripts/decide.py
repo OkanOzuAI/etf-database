@@ -1,8 +1,8 @@
-"""Step 5 - The weekly decision: BUY, SELL or HOLD for every fund (version 1.1).
+"""Step 5 - The weekly decision: BUY, SELL or KEEP for every fund.
 
 portfolio.py (ALLOCATE) gives the target weight of every fund. This step compares the targets
 with the weights the portfolio has now and decides for every fund whether it is traded to its
-target or held as it is (portfolio.trade_or_hold). The weights after these trades are the
+target or kept as it is (portfolio.trade_or_hold). The weights after these trades are the
 weights that are announced.
 
 The current weights come from the decisions announced before (archive/announcements/), simulated
@@ -52,14 +52,19 @@ def main():
 
     target = pd.Series({item["symbol"]: item["weight"] / 100 for item in result["holdings"]})[simulate.SYMBOLS]
     current, current_cash = current_weights(day, announce.load_all())
-    trade = portfolio.trade_or_hold(target, current, band)
+    reasons = portfolio.trade_reasons(target, current, band)
+    trade = reasons != ""
     weights = portfolio.weights_after(target, current, trade)
     weights[portfolio.CASH] = max(0.0, 1 - weights.sum())
 
     # Weights in percent with two decimals that add up to exactly 100 (each market rounded first).
-    # A held fund is not traded, so its current weight is its announced weight.
+    # A kept fund is not traded, so its current weight is its announced weight.
     percent = portfolio.to_percent(weights)
     names = portfolio.actions(target, current, trade)
+    reasons[names == "KEEP"] = f"closer than {band * 100:g} points"
+    reasons[names == "-"] = ""
+    uptrend = pd.Series({item["symbol"]: item["uptrend"] for item in result["holdings"]})
+    reasons[(reasons == "new uptrend") & ~uptrend] = portfolio.MARKET_MINIMUM  # bought only for its market
     info = {item["symbol"]: item for item in result["holdings"]}
     rows = [
         {
@@ -71,6 +76,7 @@ def main():
             "current": float(percent[symbol]) if not trade[symbol] else round(float(current[symbol] * 100), 2),
             "target": info[symbol]["weight"],
             "action": names[symbol],
+            "reason": reasons[symbol],
             "weight": float(percent[symbol]),
             "uptrend": info[symbol]["uptrend"],
             "volatility": info[symbol]["volatility"],
@@ -95,7 +101,7 @@ def main():
         },
     )
     counts = names.value_counts()
-    print(f"  decision {day} (version {portfolio.version(day)}): " + ", ".join(f"{name} {counts.get(name, 0)}" for name in ["BUY", "SELL", "HOLD"]))
+    print(f"  decision {day} (version {portfolio.version(day)}): " + ", ".join(f"{name} {counts.get(name, 0)}" for name in ["BUY", "SELL", "KEEP"]))
 
 
 if __name__ == "__main__":

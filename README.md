@@ -73,7 +73,7 @@ The list is in `scripts/config.py`. For a Turkish fund the symbol is its TEFAS f
 | `scripts/backtest.py` | Step 3: returns and a test of the trend signal on every instrument alone → `public/data/<SYMBOL>.json`, `summary.json` |
 | `scripts/portfolio.py` | Step 4: weekly portfolio weights → `public/data/portfolio.json` |
 | `scripts/simulate.py` | Simulation of a portfolio in lira: orders, fill prices, settlement days, costs, exchange rate (used by step 5) |
-| `scripts/decide.py` | Step 5: BUY, SELL or HOLD for every fund (current weight against target) → `public/data/decision.json` |
+| `scripts/decide.py` | Step 5: BUY, SELL or KEEP for every fund (current weight against target), with the reason → `public/data/decision.json` |
 | `scripts/validation.py` | Step 6: strategy against two benchmarks, rolling validation, sensitivity → `public/data/validation.json` |
 | `scripts/announce.py` | Step 7: archives each new weekly decision and its prices → `archive/` |
 | `scripts/live.py` | Step 8: live competition results → `public/data/live.json` |
@@ -130,7 +130,15 @@ So Yahoo is the source for US ETFs and the exchange rate, and TEFAS is the sourc
 
 ## Phase 2: algorithm
 
-Every Friday the algorithm decides which share of the portfolio goes to each instrument. Only price signals are used.
+Our main algorithm is **Trend + Calm (trend-filtered inverse-volatility allocation)**: we hold only funds that are rising, and we give calmer funds more money.
+
+1. **Trend:** the 50-day average price is above the 200-day average. If not, the weight is 0.
+2. **Risk:** the yearly volatility of the last 63 daily returns, counted as at least 10%.
+3. **Weight:** score = 1 / volatility; weight = score / sum of all scores.
+4. **Limits:** at most 20% per fund, at least 20% per market.
+5. **Trade or keep:** trade if the target is 2 points or more away, or if the trend ended; otherwise keep.
+
+Only price signals are used. Buy and hold is not our algorithm; it is one of the two benchmarks the project asks for.
 
 | Rule | Value |
 |---|---|
@@ -173,13 +181,13 @@ The method, all tables and the discussion of the weaknesses are in [`docs/valida
 
 The site has seven views:
 
-- **Portfolio:** the last weekly decision: for every fund its current weight, target, action (BUY, SELL or HOLD) and the announced weight after the trades; the target weight of every fund; the total of each market and the cash; and how the market shares changed over time.
+- **Portfolio:** the main algorithm in five steps with their results and one fund as a worked example; the last weekly decision: for every fund its current weight, target, action (BUY, SELL or KEEP) and the announced weight after the trades; the target weight of every fund; the total of each market and the cash; and how the market shares changed over time.
 - **Live:** the live competition: the announced decisions against the two benchmarks and the archived starting algorithm, week by week, where the gain or loss came from, and the list of weekly announcements.
 - **Validation:** the historical validation of Phase 3: the value of the strategy and of the two benchmarks after costs, the results over the whole period, the rolling validation, the parameter sensitivity, the checks and the known weaknesses.
 - **Funds:** one table with all instruments: last price, trailing returns, the test of the trend signal against Buy & Hold and the current signal label.
 - **Compare:** pick up to five instruments and see them on the same chart. Every line starts at 100 on the first day of the selected date range.
 - **Details:** one instrument in detail: price with the two moving averages, portfolio value of the signal test and of Buy & Hold, metric table, period returns and yearly returns.
-- **Method:** data sources, cleaning steps, portfolio rules and assumptions.
+- **Method:** the five steps of the algorithm with their formulas, data sources, cleaning steps, portfolio rules and assumptions.
 
 The dashboard is a static page. It only reads the files in `public/data/*.json` and makes no live data calls. Prices and returns of an instrument are shown in its own currency.
 
@@ -194,7 +202,7 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-`run_all.py` downloads the data, cleans it, tests the signal on every instrument, computes the target weights, decides what to buy, sell or hold, compares the portfolio with the benchmarks, archives a new weekly announcement and computes the live results, and writes the JSON files again. It takes two to three minutes, most of it waiting between TEFAS requests. The steps can also be run one by one: `python scripts/fetch_data.py`, `python scripts/clean_data.py`, `python scripts/backtest.py`, `python scripts/portfolio.py`, `python scripts/decide.py`, `python scripts/validation.py`, `python scripts/announce.py`, `python scripts/live.py`.
+`run_all.py` downloads the data, cleans it, tests the signal on every instrument, computes the target weights, decides what to buy, sell or keep, compares the portfolio with the benchmarks, archives a new weekly announcement and computes the live results, and writes the JSON files again. It takes two to three minutes, most of it waiting between TEFAS requests. The steps can also be run one by one: `python scripts/fetch_data.py`, `python scripts/clean_data.py`, `python scripts/backtest.py`, `python scripts/portfolio.py`, `python scripts/decide.py`, `python scripts/validation.py`, `python scripts/announce.py`, `python scripts/live.py`.
 
 ```bash
 python scripts/describe_data.py   # writes docs/instruments.csv again

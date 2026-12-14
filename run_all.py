@@ -1,5 +1,5 @@
 """Runs the whole pipeline in order: download -> clean -> backtest -> portfolio (targets)
--> decision (BUY / SELL / HOLD) -> validation -> weekly announcement -> live competition results.
+-> decision (BUY / SELL / KEEP) -> validation -> weekly announcement -> live competition results.
 
 Usage:  python run_all.py
 """
@@ -37,7 +37,7 @@ def main():
     print("4/8 Computing the portfolio weights")
     portfolio.main()
 
-    print("5/8 Deciding what to buy, sell or hold")
+    print("5/8 Deciding what to buy, sell or keep")
     decide.main()
 
     print("6/8 Comparing the portfolio with the benchmarks (historical validation)")

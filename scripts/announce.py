@@ -59,7 +59,7 @@ def explain(portfolio, previous):
 
 
 def decision_changes(decision):
-    """The trades of a version 1.1 decision: what is bought, sold or held, and why."""
+    """The trades of a version 1.1 decision: what is bought, sold or kept, and why."""
     band = decision["hold_band"] * 100
     lines = []
     for row in decision["rows"]:
@@ -68,8 +68,8 @@ def decision_changes(decision):
             lines.append(f"SELL {row['symbol']}: {move}, its trend ended")
         elif row["action"] in ("BUY", "SELL"):
             lines.append(f"{row['action']} {row['symbol']}: {move}")
-        elif row["action"] == "HOLD":
-            lines.append(f"HOLD {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, closer than {band:g} points)")
+        elif row["action"] == "KEEP":
+            lines.append(f"KEEP {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, closer than {band:g} points)")
     return lines
 
 
@@ -77,7 +77,7 @@ def announcement(portfolio, submitted_at, commit=None, decision=None):
     """Builds the announcement of the decision in portfolio.json (the format asked for in Phase 5).
 
     decision: the content of decision.json (version 1.1). It adds the current weight, the target
-    and the action (BUY, SELL or HOLD) of every fund; the announced weight is the weight after
+    and the action (BUY, SELL or KEEP) of every fund; the announced weight is the weight after
     the trades. Without it (version 1.0) the announced weights are the targets.
     """
     history = {week["date"]: week["weights"] for week in portfolio["history"]}
@@ -90,7 +90,7 @@ def announcement(portfolio, submitted_at, commit=None, decision=None):
         held = [{key: row[key] for key in keys} for row in decision["rows"] if row["weight"] > 0]
         explanation = explain(portfolio, previous)
         explanation["signals"] += (
-            f" Hold rule: a fund closer than {decision['hold_band'] * 100:g} percentage points to its target is held, not traded."
+            f" Keep rule: a fund closer than {decision['hold_band'] * 100:g} percentage points to its target is kept, not traded."
         )
         explanation["changes"] = decision_changes(decision)
         return {

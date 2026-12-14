@@ -27,7 +27,7 @@ export type Params = {
 };
 
 // What the SMA rule says after the last close
-export type SignalLabel = "BUY" | "HOLD" | "SELL" | "WAIT";
+export type SignalLabel = "BUY" | "KEEP" | "SELL" | "WAIT";
 
 // Look-back windows of the trailing returns ("1M" = the last month, "ALL" = the whole data)
 export type TrailingKey = "1D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "3Y" | "5Y" | "ALL";
@@ -108,6 +108,11 @@ export type Holding = {
   change: number; // difference from the weight of the week before (percentage points)
   uptrend: boolean; // is the short moving average above the long one?
   volatility: number; // yearly volatility (%)
+  price: number; // last price on the decision day, in the currency of the fund
+  sma_short: number; // short moving average on the decision day
+  sma_long: number; // long moving average on the decision day
+  score: number; // 1 / volatility (at least vol_floor); 0 if the fund is not in an uptrend
+  weight_before_limits: number; // score / sum of the scores (%)
 };
 
 // Shares of the portfolio per market and in cash (%). The keys are "Türkiye", "United States" and "CASH".
@@ -135,6 +140,7 @@ export type Portfolio = {
     max_weight: number; // a rate: largest weight of one fund
     min_market_weight: number; // a rate: smallest total weight of one market
   };
+  score_sum: number; // sum of the scores of all funds
   holdings: Holding[]; // every fund, also the ones with a weight of 0
   cash: number; // cash weight (%)
   totals: MarketTotals;
@@ -201,9 +207,9 @@ export type Validation = {
   };
 };
 
-// ---- decision.json (the weekly decision: BUY, SELL or HOLD for every fund, scripts/decide.py) ----
+// ---- decision.json (the weekly decision: BUY, SELL or KEEP for every fund, scripts/decide.py) ----
 
-export type Action = "BUY" | "SELL" | "HOLD" | "-";
+export type Action = "BUY" | "SELL" | "KEEP" | "-";
 
 export type DecisionRow = {
   symbol: string;
@@ -214,6 +220,7 @@ export type DecisionRow = {
   current: number; // weight now, from the announced decisions moved by the prices (%)
   target: number; // weight of ALLOCATE (%)
   action: Action;
+  reason: string; // why, for example "trend ended" ("" for a fund that is not held)
   weight: number; // weight after this week's trades: the announced weight (%)
   uptrend: boolean;
   volatility: number;

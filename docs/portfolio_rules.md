@@ -2,6 +2,16 @@
 
 This file describes the price-only algorithm of Phase 2: the rules of the portfolio, the algorithm in pseudocode, its computational cost, and how future data is kept out. The code is in [`scripts/portfolio.py`](../scripts/portfolio.py).
 
+Our main algorithm is **Trend + Calm (trend-filtered inverse-volatility allocation)**: we hold only funds that are rising, and we give calmer funds more money.
+
+1. **Trend:** the 50-day average price is above the 200-day average. If not, the weight is 0.
+2. **Risk:** the yearly volatility of the last 63 daily returns, counted as at least 10%.
+3. **Weight:** score = 1 / volatility; weight = score / sum of all scores.
+4. **Limits:** at most 20% per fund, at least 20% per market.
+5. **Trade or keep:** trade if the target is 2 points or more away, or if the trend ended; otherwise keep.
+
+Steps 1 to 4 are `ALLOCATE` and give the target weights. Step 5 is `TRADE_OR_HOLD` (section 3 has both in pseudocode, with the special cases). Buy and hold is not our algorithm. It is one of the two benchmarks the project asks for. The Portfolio page of the site shows the five steps with the numbers of the current decision, and the same steps for one fund.
+
 ## 1. Portfolio rules
 
 | Rule | Value | Where |
@@ -39,14 +49,14 @@ This file describes the price-only algorithm of Phase 2: the rules of the portfo
 - *Prediction of the risk.* The volatility of the last 63 days is a good prediction of the volatility of the next weeks, because calm and turbulent periods last.
 - *Optimization.* Mean-variance optimization chooses the weights that give the highest expected return for the risk taken. If the correlations between the funds are left out, the best weight of a fund is in proportion to expected return / variance = μ / σ². If every fund in an uptrend is predicted to have the same return per unit of risk (the same Sharpe ratio s, so μ = s · σ), this becomes s · σ / σ² = s / σ: **the weight is in proportion to 1 / volatility**, exactly step 2 of `ALLOCATE`. A fund in a downtrend has μ = 0, so its weight is 0. The limits (20% per fund, 20% per market) are the constraints of this optimization.
 
-**When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **held**; otherwise it is **bought or sold** to its target. When a sale (for example of a fund whose trend ended) would leave more than 2 points of cash, the funds below their targets are bought too, so the money does not wait in cash without interest. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
+**When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **kept** (the action KEEP; until December 11, 2026 it was called HOLD); otherwise it is **bought or sold** to its target. When a sale (for example of a fund whose trend ended) would leave more than 2 points of cash, the funds below their targets are bought too, so the money does not wait in cash without interest. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
 
 ## 2. Weekly decision procedure
 
 1. On Saturday, after 03:00 Istanbul time (00:00 UTC), download and clean the prices (`python run_all.py`). The script only takes days that have ended in UTC, so a run on Friday evening does not have Friday's prices yet. The automatic update on GitHub does this at 01:30 UTC.
 2. For every instrument compute the two signals from its prices up to Friday.
 3. Run `ALLOCATE` (below). The result is one target weight per instrument and a cash weight; together they are 100% (`public/data/portfolio.json`).
-4. Run `TRADE_OR_HOLD` (below, version 1.1): compare every target with the current weight and decide BUY, SELL or HOLD (`scripts/decide.py`, `public/data/decision.json`).
+4. Run `TRADE_OR_HOLD` (below, version 1.1): compare every target with the current weight and decide BUY, SELL or KEEP, with the reason (`scripts/decide.py`, `public/data/decision.json`).
 5. Announce the weights after the trades, the total of each market and the cash (the Portfolio page of the dashboard and `archive/announcements/`). The orders are given on the next trading day. Nothing is changed before the next Friday.
 
 ## 3. Pseudocode
@@ -113,7 +123,7 @@ TRADE_OR_HOLD(target, current):                       # version 1.1, BAND = 2 pe
         trade[i] = true for every i with target[i] > current[i]   # invest the money of the sales
     for each instrument i:
         new[i] = target[i] if trade[i] else current[i]
-        action[i] = BUY if new[i] > current[i], SELL if new[i] < current[i], else HOLD
+        action[i] = BUY if new[i] > current[i], SELL if new[i] < current[i], else KEEP
     if sum(new) > 1:                                       # held funds above their targets use money
         make every BUY smaller in the same proportion until sum(new) = 1
     cash = 1 - sum(new)

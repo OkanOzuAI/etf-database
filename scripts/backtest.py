@@ -140,11 +140,11 @@ def list_trades(data):
 
 
 def recommendation(signal):
-    """Returns what the SMA rule says after the last close: BUY, HOLD, SELL or WAIT."""
+    """Returns what the SMA rule says after the last close: BUY, KEEP, SELL or WAIT."""
     today = signal.iloc[-1]
     yesterday = signal.iloc[-2]
     if today == 1:
-        return "BUY" if yesterday == 0 else "HOLD"  # signal just turned on -> BUY, already on -> HOLD
+        return "BUY" if yesterday == 0 else "KEEP"  # signal just turned on -> BUY, already on -> KEEP
     return "SELL" if yesterday == 1 else "WAIT"     # signal just turned off -> SELL, already off -> WAIT
 
 

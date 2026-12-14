@@ -1,5 +1,6 @@
 import { formatDate, formatDateTime, formatNumber, formatPercent, formatRate } from "@/lib/format";
 import type { Decision, Holding, Portfolio, View } from "@/lib/types";
+import Algorithm from "./Algorithm";
 import Card from "./Card";
 import DecisionTable from "./DecisionTable";
 import StatTile from "./StatTile";
@@ -81,6 +82,9 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
         </div>
       </header>
 
+      {/* ---- The main algorithm: five steps with their results, and one fund as an example ---- */}
+      <Algorithm portfolio={portfolio} decision={decision} />
+
       {/* ---- Summary tiles: the announced weights of each market and of cash, and the number of holdings ---- */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {markets.map((market) => (
@@ -100,7 +104,7 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
         />
       </div>
 
-      {/* ---- The trades of the decision: BUY, SELL or HOLD for every fund ---- */}
+      {/* ---- The trades of the decision: BUY, SELL or KEEP for every fund ---- */}
       <DecisionTable decision={decision} colors={Object.fromEntries(markets.map((market) => [market.key, market.color]))} />
 
       {/* ---- The targets of the algorithm for every fund ---- */}

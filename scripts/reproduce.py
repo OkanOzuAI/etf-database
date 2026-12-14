@@ -53,7 +53,7 @@ def main(decision_day):
         match = abs(mine["weight"] - row["weight"]) <= TOLERANCE
         if version_1_1 and symbol in listed:  # also the current weight, the target and the action
             match &= abs(mine["current"] - row["current"]) <= TOLERANCE and abs(mine["target"] - row["target"]) <= TOLERANCE
-            match &= mine["action"] == row["action"]
+            match &= mine["action"].replace("HOLD", "KEEP") == row["action"]  # KEEP was called HOLD in version 1.1
         same &= match
         if mine["weight"] > 0 or row["weight"] > 0:
             print(f"{symbol:6s} {mine['weight']:9.2f}% {row['weight']:9.2f}%  {row.get('action', ''):6s}{'' if match else '  <- different'}")

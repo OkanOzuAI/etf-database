@@ -224,7 +224,7 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
             onRangeChange={setRange}
           />
         )}
-        {!failed && view === "method" && <Method params={summary.params} settings={portfolio.settings} />}
+        {!failed && view === "method" && <Method params={summary.params} settings={portfolio.settings} band={decision.hold_band} />}
       </main>
     </>
   );

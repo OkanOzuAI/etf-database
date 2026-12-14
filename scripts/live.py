@@ -27,8 +27,8 @@ def announced_weights(announcements):
     """The announced weights as tables with one row per decision day.
 
     Returns (weights as fractions, holds): holds is True for a fund that was announced as
-    HOLD (version 1.1), so the simulation does not trade it. Announcements of version 1.0
-    have no HOLD: every fund is brought to its announced weight.
+    KEEP (called HOLD in version 1.1), so the simulation does not trade it. Announcements of
+    version 1.0 have neither: every fund is brought to its announced weight.
     """
     rows, holds = {}, {}
     for item in announcements:
@@ -36,7 +36,7 @@ def announced_weights(announcements):
         held = dict.fromkeys(simulate.SYMBOLS, False)
         for holding in item["allocation"]:
             weights[holding["symbol"]] = holding["weight"] / 100
-            held[holding["symbol"]] = holding.get("action") == "HOLD"
+            held[holding["symbol"]] = holding.get("action") in ("HOLD", "KEEP")
         weights[portfolio.CASH] = sum(item["cash"].values()) / 100
         rows[pd.Timestamp(item["decision_day"])] = weights
         holds[pd.Timestamp(item["decision_day"])] = held

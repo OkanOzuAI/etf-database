@@ -7,7 +7,7 @@ import SignalBadge from "./SignalBadge";
 // with the current settings, for example "SMA50" and "SMA200".
 function explain(label: SignalLabel, short: string, long: string): string {
   if (label === "BUY") return `${short} moved above ${long} at the last close, so the rule says: buy.`;
-  if (label === "HOLD") return `${short} is above ${long}, so the rule says: stay in the position.`;
+  if (label === "KEEP") return `${short} is above ${long}, so the rule says: stay in the position.`;
   if (label === "SELL") return `${short} moved below ${long} at the last close, so the rule says: sell and go to cash.`;
   return `${short} is below ${long}, so the rule says: stay in cash.`;
 }
