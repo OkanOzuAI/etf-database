@@ -47,7 +47,7 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
       {/* ---- What the site is for and which decision is shown ---- */}
       <header>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
-          A weekly portfolio of Turkish funds and US ETFs
+          A portfolio of Turkish funds and US ETFs
         </h1>
         <p className="mt-3 max-w-3xl text-ink-2 sm:text-lg">
           {`A price-based algorithm decides which share of the portfolio goes to each of the ${holdings.length} funds below. Every second Monday it makes a full decision; on the Monday in between it only checks the trends and the limits. Orders are given on Wednesday. A fund gets a weight only while its price is in an uptrend, and calmer funds get more. No fund can be more than ${formatRate(settings.max_weight)} of the portfolio, and each market keeps at least ${formatRate(settings.min_market_weight)}.`}
