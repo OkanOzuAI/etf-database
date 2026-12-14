@@ -182,6 +182,15 @@ export type SensitivityRow = ValidationMetrics & {
   default: boolean; // true for the setting in config.py
 };
 
+// One of the last windows of the historical simulation: 13, 26 or 52 weeks until the last price
+export type RecentWindow = {
+  weeks: number;
+  start: string;
+  end: string;
+  // Computed from weekly values
+  portfolios: Record<string, { total_return_pct: number; max_drawdown_pct: number; volatility_pct: number }>;
+};
+
 export type Validation = {
   updated_at: string;
   version: string;
@@ -195,6 +204,7 @@ export type Validation = {
   };
   whole_period: Record<string, ValidationMetrics>; // "Strategy" and the two benchmarks
   whole_period_values: Record<string, Record<string, number>>; // weekly value of each portfolio: date -> lira
+  recent_windows: RecentWindow[];
   rolling: {
     folds: ValidationFold[];
     metrics: Record<string, ValidationMetrics>; // all test windows together

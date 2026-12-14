@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { formatDate, formatDateTime, formatDay, formatMoney, formatNumber, formatPercent } from "@/lib/format";
-import type { Live, TradeEffect } from "@/lib/types";
+import type { Live, TradeEffect, Validation } from "@/lib/types";
 import Card from "./Card";
+import RecentWindows from "./RecentWindows";
 import StatTile from "./StatTile";
 import { ColorKey, HeadCell, PercentCell, RowHead, Table, toneClass, ValueCell } from "./TableParts";
 import ValueChart from "./ValueChart";
@@ -27,7 +28,7 @@ const HEAD = "px-2.5 py-2 text-xs font-medium whitespace-nowrap text-ink-2 text-
 
 // Live view (Phase 5): the announced weekly decisions, simulated with the same rules and costs
 // as the historical validation, against the two benchmarks and the archived starting algorithm.
-export default function LiveView({ live }: { live: Live }) {
+export default function LiveView({ live, validation }: { live: Live; validation: Validation | null }) {
   const strategy = live.metrics[STRATEGY.key];
   const weeks = live.weeks;
   const history = live.historical_reference[STRATEGY.key];
@@ -218,6 +219,9 @@ export default function LiveView({ live }: { live: Live }) {
           <li>{"Same rules as the historical validation: orders at the closing price of the order day (Monday for a Friday decision, Wednesday for a Monday decision), settlement days, 0.1% commission and 0.2% exchange cost on US trades, cash without interest."}</li>
         </ul>
       </Card>
+
+      {/* ---- Not live: the last months of the historical simulation ---- */}
+      {validation && <RecentWindows validation={validation} />}
     </div>
   );
 }

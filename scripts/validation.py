@@ -15,6 +15,7 @@ The results are written to public/data/validation.json.
 """
 from contextlib import contextmanager
 
+import numpy as np
 import pandas as pd
 
 import backtest
@@ -32,6 +33,9 @@ GRID = [
     for window in [21, 63, 126]
 ]
 DEFAULT = {"SMA_SHORT": config.SMA_SHORT, "SMA_LONG": config.SMA_LONG, "VOL_WINDOW": config.VOL_WINDOW}  # the setting in config.py
+
+# Lengths of the recent windows in weeks: 3, 6 and 12 months
+RECENT_WEEKS = [13, 26, 52]
 
 # Hold bands compared with the one in config.py (0 = always trade to the target)
 BANDS = [0.0, 0.01, 0.03, 0.05]
@@ -220,6 +224,32 @@ def weekly(series):
     return series.resample("W-FRI").last().dropna()
 
 
+def recent_windows(results):
+    """The last 13, 26 and 52 weeks of the historical simulation, from the weekly values.
+
+    A window is defined only by its length and ends with the last price, so no start date is
+    chosen and the windows move forward with every update.
+    """
+    windows = []
+    for weeks in RECENT_WEEKS:
+        portfolios = {}
+        for name, result in results.items():
+            value = weekly(result["value"]).iloc[-(weeks + 1):]  # the value before the first week, then every week
+            portfolios[name] = {
+                "total_return_pct": round(float((value.iloc[-1] / value.iloc[0] - 1) * 100), 2),
+                "max_drawdown_pct": round(float((value / value.cummax() - 1).min() * 100), 2),
+                "volatility_pct": round(float(value.pct_change().std() * np.sqrt(52) * 100), 2),
+            }
+        windows.append({
+            "weeks": weeks,
+            "start": value.index[0].strftime("%Y-%m-%d"),
+            # The last week may not be over yet, so the end is the last day with a value
+            "end": result["value"].index[-1].strftime("%Y-%m-%d"),
+            "portfolios": portfolios,
+        })
+    return windows
+
+
 def main():
     """Runs the comparison, the rolling validation and the sensitivity, and writes validation.json."""
     prices = portfolio.load_prices()
@@ -307,6 +337,7 @@ def main():
                 name: {day.strftime("%Y-%m-%d"): round(float(value), 2) for day, value in weekly(result["value"]).items()}
                 for name, result in whole.items()
             },
+            "recent_windows": recent_windows(whole),
             "rolling": {"folds": folds, "metrics": tested_metrics},
             "sensitivity": sensitivity,
             "money_market": {
