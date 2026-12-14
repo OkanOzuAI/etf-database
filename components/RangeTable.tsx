@@ -10,7 +10,7 @@ const WINDOWS: TrailingKey[] = ["1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "ALL"
 type Props = {
   picked: PickedSymbol[];
   mode: Mode;
-  modeName: string; // "Buy & Hold" or "SMA strategy"
+  modeName: string; // "Always invested" or "SMA strategy"
   lastDataDay: string; // the trailing returns end on this day
 };
 

@@ -52,7 +52,7 @@ type Props = {
   params: Params;
 };
 
-// Metrics table: the strategy and Buy & Hold side by side, for the full period.
+// Metrics table: the strategy and Always invested side by side, for the full period.
 export default function MetricsTable({ info, params }: Props) {
   return (
     <Card
@@ -64,7 +64,7 @@ export default function MetricsTable({ info, params }: Props) {
           <tr className="border-b border-line">
             <HeadCell left>Metric</HeadCell>
             <HeadCell>Strategy</HeadCell>
-            <HeadCell>Buy &amp; Hold</HeadCell>
+            <HeadCell>Always invested</HeadCell>
           </tr>
         </thead>
         <tbody>

@@ -27,7 +27,7 @@ function winner(item: SymbolSummary): string {
   const strategy = item.strategy.total_return_pct;
   const buyHold = item.buy_hold.total_return_pct;
   if (strategy > buyHold) return "Strategy";
-  if (buyHold > strategy) return "Buy & Hold";
+  if (buyHold > strategy) return "Always invested";
   return "Tie";
 }
 
@@ -45,7 +45,7 @@ export default function Overview({ summary, dataRange, onOpenSymbol, onOpenView 
 
   // ---- Numbers for the tiles ----
   const groups = [...new Set(symbols.map((item) => item.group))]; // group names in data order
-  const buyHoldWins = symbols.filter((item) => winner(item) === "Buy & Hold");
+  const buyHoldWins = symbols.filter((item) => winner(item) === "Always invested");
   const strategyWins = symbols.filter((item) => winner(item) === "Strategy");
 
   // ---- Groups shown in the table ----
@@ -58,8 +58,11 @@ export default function Overview({ summary, dataRange, onOpenSymbol, onOpenView 
         <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
           The funds and their trend signal
         </h1>
+        <p className="mt-3 max-w-3xl font-semibold sm:text-lg">
+          This page tests the trend signal on one fund alone. It is not our portfolio algorithm and not one of its two benchmarks.
+        </p>
         <p className="mt-3 max-w-3xl text-ink-2 sm:text-lg">
-          {`The portfolio only gives a weight to a fund that is in an uptrend: its ${params.sma_short}-day average price (SMA${params.sma_short}) is above its ${params.sma_long}-day average (SMA${params.sma_long}). This page tests that signal on each of the ${symbols.length} funds alone: hold the fund while the signal is on, otherwise stay in cash. The result is compared with Buy & Hold, which buys on the first day and never sells. Every test starts with ${formatNumber(params.initial_capital, 0)} in the fund's own currency.`}
+          {`The portfolio only gives a weight to a fund that is in an uptrend: its ${params.sma_short}-day average price (SMA${params.sma_short}) is above its ${params.sma_long}-day average (SMA${params.sma_long}). This page tests that signal on each of the ${symbols.length} funds alone: hold the fund while the signal is on, otherwise stay in cash. The result is compared with being always invested: buy on the first day and never sell. Every test starts with ${formatNumber(params.initial_capital, 0)} in the fund's own currency.`}
         </p>
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
           <span>
@@ -94,7 +97,7 @@ export default function Overview({ summary, dataRange, onOpenSymbol, onOpenView 
           note={`US ETFs. Turkish funds: ${params.tefas_months / 12} years, the most TEFAS gives`}
         />
         <StatTile
-          label="Buy & Hold won"
+          label="Always invested won"
           value={`${buyHoldWins.length} of ${symbols.length}`}
           note="funds with a higher total return than the strategy"
         />
@@ -155,7 +158,7 @@ export default function Overview({ summary, dataRange, onOpenSymbol, onOpenView 
                   Strategy
                 </th>
                 <th scope="col" className={`${HEAD} text-right`}>
-                  Buy &amp; Hold
+                  Always invested
                 </th>
                 <th scope="col" className={`${HEAD} text-left`}>
                   Winner

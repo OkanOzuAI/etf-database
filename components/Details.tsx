@@ -124,7 +124,7 @@ function RangeSections({ info, data, range, params }: RangeProps) {
   const gap = Number((strategyReturn - buyHoldReturn).toFixed(2));
   let better = "Same return";
   if (gap > 0) better = "SMA strategy";
-  if (gap < 0) better = "Buy & Hold";
+  if (gap < 0) better = "Always invested";
 
   return (
     <>
@@ -140,7 +140,7 @@ function RangeSections({ info, data, range, params }: RangeProps) {
             note={`${formatMoney(capital, info.currency, 0)} → ${formatMoney(capital * (1 + strategyReturn / 100), info.currency)}`}
           />
           <StatTile
-            label="Buy & Hold"
+            label="Always invested"
             value={formatPercent(buyHoldReturn, 2, true)}
             tone={buyHoldReturn}
             note={`${formatMoney(capital, info.currency, 0)} → ${formatMoney(capital * (1 + buyHoldReturn / 100), info.currency)}`}
