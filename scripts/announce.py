@@ -67,10 +67,8 @@ def decision_changes(decision):
     lines = []
     for row in decision["rows"]:
         move = f"{row['current']:.2f}% -> {row['weight']:.2f}% (target {row['target']:.2f}%)"
-        if row["action"] == "SELL" and row["target"] == 0:
-            lines.append(f"SELL {row['symbol']}: {move}, its trend ended")
-        elif row["action"] in ("BUY", "SELL"):
-            lines.append(f"{row['action']} {row['symbol']}: {move}")
+        if row["action"] in ("BUY", "SELL"):
+            lines.append(f"{row['action']} {row['symbol']}: {move}, {row['reason']}")
         elif row["action"] == "KEEP":
             lines.append(f"KEEP {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, {row['reason']})")
     return lines
@@ -100,7 +98,7 @@ def announcement(portfolio, submitted_at, commit=None, decision=None):
     previous = history[days[position - 1]] if position > 0 else {}
 
     if decision is not None:
-        keys = ["symbol", "name", "type", "market", "currency", "current", "target", "action", "weight"]
+        keys = ["symbol", "name", "type", "market", "currency", "current", "target", "action", "reason", "weight"]
         held = [{key: row[key] for key in keys} for row in decision["rows"] if row["weight"] > 0]
         explanation = explain(portfolio, previous)
         explanation["signals"] += (

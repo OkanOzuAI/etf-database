@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/lib/format";
-import type { Live } from "@/lib/types";
+import { formatDate, formatDateTime, formatDay, formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import type { Live, TradeEffect } from "@/lib/types";
 import Card from "./Card";
 import StatTile from "./StatTile";
-import { ColorKey, HeadCell, PercentCell, RowHead, Table, ValueCell } from "./TableParts";
+import { ColorKey, HeadCell, PercentCell, RowHead, Table, toneClass, ValueCell } from "./TableParts";
 import ValueChart from "./ValueChart";
 
 const ARCHIVE_URL = "https://github.com/OkanOzuAI/etf-database/blob/main/archive/announcements";
@@ -129,6 +129,8 @@ export default function LiveView({ live }: { live: Live }) {
         <Findings items={[resultText, historyText]} />
       </Card>
 
+      {live.trade_effects.length > 0 && <TradeEffects effects={live.trade_effects} />}
+
       {/* ---- Where the gain or loss came from ---- */}
       <Card
         title="Where the gain or loss came from"
@@ -217,6 +219,69 @@ export default function LiveView({ live }: { live: Live }) {
         </ul>
       </Card>
     </div>
+  );
+}
+
+// "Did the trades help?": every decision against the same portfolio without its trades
+function TradeEffects({ effects }: { effects: TradeEffect[] }) {
+  const helped = effects.filter((item) => item.difference_points > 0).length;
+  const hurt = effects.filter((item) => item.difference_points < 0).length;
+  const same = effects.length - helped - hurt;
+  const points = (value: number) => `${formatNumber(value, 2, true)} points`;
+  const size = (item: { symbol: string; points: number }) => `${item.symbol} ${formatNumber(item.points, 2, true)}`;
+
+  return (
+    <Card
+      title="Did the trades help?"
+      description="Each decision is compared with the same portfolio without the trades of that decision, from its orders until the next orders, after costs. The difference is in percentage points. The first decision is not here: it was the first purchase, so there is nothing to compare it with. Under each decision are its trades, in percentage points of the portfolio at the prices of the order day."
+    >
+      <Table>
+        <thead>
+          <tr className="border-b border-line">
+            <HeadCell left>Decision</HeadCell>
+            <HeadCell>With trades</HeadCell>
+            <HeadCell>Without</HeadCell>
+            <HeadCell>Difference</HeadCell>
+          </tr>
+        </thead>
+        {effects.map((item) => (
+          <tbody key={item.decision_day} className="border-b border-line last:border-b-0">
+            <tr>
+              <RowHead>
+                {formatDate(item.decision_day)}
+                <span className="block text-xs text-ink-2">
+                  {formatDay(item.orders_on)} to {formatDay(item.until)}
+                </span>
+              </RowHead>
+              <PercentCell value={item.with_trades_pct} />
+              <PercentCell value={item.without_trades_pct} />
+              <td className={`px-2.5 py-2.5 text-right font-semibold whitespace-nowrap ${toneClass(item.difference_points)}`}>
+                {formatNumber(item.difference_points, 2, true)}
+              </td>
+            </tr>
+            <tr>
+              <td colSpan={4} className="px-2.5 pb-2.5 text-xs text-ink-2">
+                {item.trades.length === 0
+                  ? "No trades: every fund was kept."
+                  : [
+                      ["Bought", item.trades.filter((trade) => trade.points > 0)] as const,
+                      ["Sold", item.trades.filter((trade) => trade.points < 0)] as const,
+                    ]
+                      .filter(([, trades]) => trades.length > 0)
+                      .map(([name, trades]) => `${name}: ${trades.map(size).join(", ")}.`)
+                      .join(" ")}
+              </td>
+            </tr>
+          </tbody>
+        ))}
+      </Table>
+      <Findings
+        items={[
+          `The trades helped in ${helped} of ${effects.length} decisions, hurt in ${hurt} and made no difference in ${same}. The differences add up to ${points(effects.reduce((sum, item) => sum + item.difference_points, 0))}. A few decisions are too few to judge.`,
+        ]}
+      />
+      <p className="mt-3 text-xs text-ink-2">The differences are computed before the returns are rounded.</p>
+    </Card>
   );
 }
 

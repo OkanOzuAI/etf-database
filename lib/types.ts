@@ -265,6 +265,17 @@ export type LiveWeek = {
   [portfolio: string]: string | number;
 };
 
+// One announced decision against the same portfolio without its trades
+export type TradeEffect = {
+  decision_day: string;
+  orders_on: string;
+  until: string;
+  trades: { symbol: string; points: number }[]; // size of every trade in percentage points (a sale is negative)
+  with_trades_pct: number; // return from the orders until the next orders (%)
+  without_trades_pct: number;
+  difference_points: number; // with trades minus without trades, computed before rounding
+};
+
 export type Live = {
   updated_at: string;
   first_decision: string;
@@ -272,6 +283,7 @@ export type Live = {
   metrics: Record<string, ValidationMetrics>;
   values: Record<string, Record<string, number>>; // daily value of each portfolio: name -> date -> lira
   weeks: LiveWeek[];
+  trade_effects: TradeEffect[];
   contributions: Record<string, Record<string, number>>; // gain split by market, currency and costs (lira)
   historical_reference: Record<
     string,
