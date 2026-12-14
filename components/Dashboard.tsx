@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   DateRange,
   Decision,
+  Extension,
   Live,
   Mode,
   Portfolio,
@@ -101,6 +102,7 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
   const [previous, setPrevious] = useState(selected); // Details: the symbol shown before the chosen one
   const [files, setFiles] = useState<SymbolFiles>({}); // loaded <SYMBOL>.json files, kept in memory
   const [validation, setValidation] = useState<Validation | null>(null); // validation.json, loaded when a view that shows it opens
+  const [extension, setExtension] = useState<Extension | null>(null); // extension.json, loaded when the Validation view opens
   const [live, setLive] = useState<Live | null>(null); // live.json, loaded when its view opens
   const [failed, setFailed] = useState(false); // could a file not be loaded?
   const requested = useRef(new Set<string>()); // symbols whose file was already requested
@@ -126,6 +128,15 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
     requested.current.add("validation.json");
     loadJson<Validation>("/data/validation.json")
       .then(setValidation)
+      .catch(() => setFailed(true));
+  }, [view]);
+
+  // ---- Load extension.json the first time the Validation view opens ----
+  useEffect(() => {
+    if (view !== "validation" || requested.current.has("extension.json")) return;
+    requested.current.add("extension.json");
+    loadJson<Extension>("/data/extension.json")
+      .then(setExtension)
       .catch(() => setFailed(true));
   }, [view]);
 
@@ -187,7 +198,7 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
           />
         )}
         {!failed && view === "live" && (live ? <LiveView live={live} validation={validation} /> : <p>Loading data…</p>)}
-        {!failed && view === "validation" && (validation ? <ValidationView validation={validation} /> : <p>Loading data…</p>)}
+        {!failed && view === "validation" && (validation && extension ? <ValidationView validation={validation} extension={extension} /> : <p>Loading data…</p>)}
         {!failed && view === "overview" && (
           <Overview
             summary={summary}

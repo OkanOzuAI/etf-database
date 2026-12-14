@@ -194,7 +194,7 @@ The Live view and the Validation view show the last 3, 6 and 12 months (13, 26 a
 - Use relative momentum (the instruments that rose most in the last months) next to the trend filter, so that the portfolio reacts faster.
 - Use the correlations between the instruments (also a price signal) so that similar funds, for example gold in lira and gold in dollars, do not both get a large weight.
 - Find a source for longer Turkish fund histories, to have more and more varied test windows.
-- Phase 4 will test whether information other than prices helps.
+- Phase 4 tested whether information other than prices helps: the trend was measured above the policy interest rate. It earned about 1 point more per year with 43% more volatility and more than twice the trading, so it was not adopted ([`extension.md`](extension.md)).
 
 ## 7. How to repeat it
 

@@ -217,6 +217,21 @@ export type Validation = {
   };
 };
 
+// ---- extension.json (Phase 4, written by scripts/extension.py) ----
+
+// "sharpe" is null for the two reference lines (cash)
+export type ExtensionMetrics = Omit<ValidationMetrics, "sharpe"> & {
+  sharpe: number | null;
+  minus_lira_cash: number; // yearly return minus the one of lira cash, in percentage points
+};
+
+export type Extension = {
+  prices_until: string;
+  portfolios: Record<string, ExtensionMetrics>; // all test windows together
+  windows: { start: string; end: string; returns_pct: Record<string, number> }[];
+  decision: { earns_more: boolean; sharpe_not_lower: boolean; adopted: boolean };
+};
+
 // ---- decision.json (the weekly decision: BUY, SELL or KEEP for every fund, scripts/decide.py) ----
 
 export type Action = "BUY" | "SELL" | "KEEP" | "-";

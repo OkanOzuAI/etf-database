@@ -56,9 +56,10 @@ For the Turkish ETFs the symbol is the TEFAS fund code (for example `ZBB`); the 
 | US ETFs, USD/TRY | Yahoo Finance | `https://query1.finance.yahoo.com/v8/finance/chart/<SYMBOL>` | GET with `period1`, `period2` (Unix seconds) and `interval=1d` |
 | Turkish funds: prices | TEFAS (tefas.gov.tr) | `https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir` | POST with the fund code and `periyod=60` (months) |
 | Turkish funds: profile | TEFAS | `https://www.tefas.gov.tr/api/funds/fonProfilBilgiGetir` | POST with the fund code |
+| Policy interest rates (Phase 4 only) | Bank for International Settlements (BIS) | `https://stats.bis.org/api/v1/data/WS_CBPOL/D.<COUNTRY>/all` | GET with `startPeriod=2021-09-01` and `format=csv`; country `TR` or `US` |
 
 - No API key, no account and no paid service is used. The requests are sent with `requests` and the answers are parsed with our own code.
-- Both are public addresses that the websites themselves use. They are not officially documented, so they can change. If that happens, only the functions in `scripts/fetch_data.py` must be changed.
+- The Yahoo and TEFAS addresses are public addresses that the websites themselves use. They are not officially documented, so they can change. If that happens, only the functions in `scripts/fetch_data.py` must be changed.
 - **Access conditions.** We only read public data, slowly: 2 seconds between Yahoo requests and 11 seconds between TEFAS requests (TEFAS allows about 6 requests per minute). We do not log in and we do not try to get around a browser check. The only thing we change in a plain request is the `User-Agent` header, because Yahoo rejects the default one of `requests` (see the limits below). A source that does not answer such a request is not used.
 
 **Limits of the data access and what we do about them**
@@ -96,6 +97,16 @@ If a source stops answering, `run_all.py` stops with an error and writes no resu
 
 Prices are in the currency of the instrument (USD or TRY). `data/clean/USDTRY.csv` has the same columns; its price is the number of lira for one US dollar.
 
+### `archive/extension/TR.csv` and `US.csv`: policy interest rates (Phase 4)
+
+Downloaded once by `scripts/extension.py`, not by the daily update. `source.json` in the same folder has the addresses and the download time. When the rates were available is described in [`extension.md`](extension.md), section 3.
+
+| Column | Meaning |
+|---|---|
+| `TIME_PERIOD` | calendar day (`YYYY-MM-DD`). A new rate starts on the day after its announcement |
+| `OBS_VALUE` | policy rate in percent per year. Türkiye: one-week repo rate; United States: middle of the target range. Empty on Turkish weekends and holidays; then the last known rate is used |
+| `OBS_STATUS` | status given by the BIS: `A` = normal value, `M` = missing value |
+
 ### `docs/instruments.csv`: one row per instrument
 
 | Column | Meaning |
@@ -122,6 +133,7 @@ Prices are in the currency of the instrument (USD or TRY). `data/clean/USDTRY.cs
 | `<SYMBOL>.json` | daily price, moving averages, portfolio values, trades and period returns of one instrument |
 | `portfolio.json` | the last weekly portfolio decision (weights, market totals, cash) and the history of all weekly decisions |
 | `validation.json` | Phase 3: the strategy and the two benchmarks over the whole period (results and weekly values), the last 3, 6 and 12 months, the rolling validation, the parameter sensitivity, the money market comparison and the checks |
+| `extension.json` | Phase 4: the price-only version, the extension with interest rates, the benchmarks and lira cash in the test windows, the robustness tests, the last rate changes and the result of the decision rule. Not updated every day |
 
 ## 5. Which price is used, and adjustments
 

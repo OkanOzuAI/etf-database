@@ -9,10 +9,8 @@ This repository covers these phases of the project:
 - **Phase 1, data collection and preparation:** a reproducible pipeline for 20 instruments and the USD/TRY exchange rate, a documented dataset and a data dictionary.
 - **Phase 2, algorithm design using price action:** an algorithm that turns prices into portfolio weights, with pseudocode, documented rules and a computational analysis.
 - **Phase 3, historical validation against benchmarks:** a simulation with trading costs, settlement days and exchange rates, a comparison with two equal-weight benchmarks, a rolling validation, parameter sensitivity and a discussion of the weaknesses.
-
+- **Phase 4, extension with information other than prices:** the trend measured above the policy interest rate of the fund's currency. It was tested and **not adopted**: about 1 point more return per year, but 43% more volatility and more than twice the trading, so the competition keeps the price-only version. `python scripts/extension.py` repeats the test ([`docs/extension.md`](docs/extension.md)).
 - **Phase 5, live competition:** weekly decisions published on the site and archived as they were published, a change log, the archived starting algorithm next to the current one, and live results against the benchmarks ([`docs/competition.md`](docs/competition.md)).
-
-Phase 4 (extension with information other than prices) is not part of this version yet.
 
 ## Where to find each part
 
@@ -27,6 +25,7 @@ Phase 4 (extension with information other than prices) is not part of this versi
 | Reproducible historical comparisons (Phase 3) | [`scripts/simulate.py`](scripts/simulate.py), [`scripts/validation.py`](scripts/validation.py); results in [`docs/validation.md`](docs/validation.md) sections 2 to 4 and `public/data/validation.json` |
 | Parameter sensitivity results | [`docs/validation.md`](docs/validation.md) section 5; notebook `validation.ipynb` section 5 |
 | Critical discussion of weaknesses and improvements | [`docs/validation.md`](docs/validation.md) section 6 |
+| Extension with interest rates and its comparison with the price-only version (Phase 4) | [`scripts/extension.py`](scripts/extension.py), [`docs/extension.md`](docs/extension.md), `public/data/extension.json`; the rates are in `archive/extension/` |
 | Weekly announcements, as first published | [`archive/announcements/`](archive/announcements/README.md), with the prices of each decision in `archive/data/` |
 | Archived algorithm versions and change log | git tag `v1.0`; [`docs/competition.md`](docs/competition.md) sections 2 and 3 |
 | Live results, starting algorithm against the current one | [`scripts/live.py`](scripts/live.py), `public/data/live.json`, the Live view of the site |
@@ -80,9 +79,10 @@ The list is in `scripts/config.py`. For a Turkish fund the symbol is its TEFAS f
 | `scripts/reproduce.py` | Computes an announced decision again from its archived prices |
 | `scripts/worksheet.py` | Writes an Excel workbook that repeats one decision with formulas → `docs/worksheets/` |
 | `run_all.py` | Runs the eight steps in order |
+| `scripts/extension.py` | Phase 4: tests the extension with interest rates; started by hand, not part of `run_all.py` → `public/data/extension.json` |
 | `scripts/describe_data.py` | Writes the instrument table `docs/instruments.csv` |
 | `scripts/runtime_test.py` | Measures the runtime of the algorithm for growing inputs |
-| `docs/` | Data dictionary, instrument table, portfolio rules, validation report |
+| `docs/` | Data dictionary, instrument table, portfolio rules, validation report, extension report |
 | `notebook/analysis.ipynb` | Phases 1 and 2 explained with code, tables and charts |
 | `notebook/validation.ipynb` | Phase 3 explained with code, tables and charts |
 | `app/`, `components/`, `lib/` | Dashboard (Next.js + Tailwind + Recharts) |
@@ -187,7 +187,7 @@ The site has seven views:
 
 - **Portfolio:** the main algorithm in five steps with their results and one fund as a worked example; the last weekly decision: for every fund its current weight, target, action (BUY, SELL or KEEP) and the announced weight after the trades; the target weight of every fund; the total of each market and the cash; and how the market shares changed over time.
 - **Live:** the live competition: the announced decisions against the two benchmarks and the archived starting algorithm, week by week, where the gain or loss came from, and the list of weekly announcements.
-- **Validation:** the historical validation of Phase 3: the value of the strategy and of the two benchmarks after costs, the results over the whole period, the rolling validation, the parameter sensitivity, the checks and the known weaknesses.
+- **Validation:** the historical validation of Phase 3: the value of the strategy and of the two benchmarks after costs, the results over the whole period, the rolling validation, the parameter sensitivity, the extension with interest rates of Phase 4, the checks and the known weaknesses.
 - **Funds:** one table with all instruments: last price, trailing returns, the test of the trend signal against Buy & Hold and the current signal label.
 - **Compare:** pick up to five instruments and see them on the same chart. Every line starts at 100 on the first day of the selected date range.
 - **Details:** one instrument in detail: price with the two moving averages, portfolio value of the signal test and of Buy & Hold, metric table, period returns and yearly returns.
@@ -211,6 +211,7 @@ python run_all.py
 ```bash
 python scripts/describe_data.py   # writes docs/instruments.csv again
 python scripts/runtime_test.py    # measures the runtime of the algorithm
+python scripts/extension.py       # Phase 4: tests the extension with interest rates (archived prices and rates)
 ```
 
 **Notebook**
@@ -292,7 +293,7 @@ The methods are well known; the code that implements them is our own. These are 
 | Method | Where it is used | Source |
 |---|---|---|
 | Trend rule with two moving averages | trend signal (`backtest.add_signals`, `portfolio.compute_signals`) | Brock, W., Lakonishok, J. and LeBaron, B. (1992). Simple Technical Trading Rules and the Stochastic Properties of Stock Returns. *The Journal of Finance*, 47(5), 1731–1764. Faber, M. T. (2007). A Quantitative Approach to Tactical Asset Allocation. *The Journal of Wealth Management*, 9(4), 69–79. |
-| A trend as a prediction of the next returns (time-series momentum) | why a fund in an uptrend gets a weight (`docs/portfolio_rules.md`, section 1) | Moskowitz, T. J., Ooi, Y. H. and Pedersen, L. H. (2012). Time Series Momentum. *Journal of Financial Economics*, 104(2), 228–250. |
+| A trend as a prediction of the next returns (time-series momentum) | why a fund in an uptrend gets a weight (`docs/portfolio_rules.md`, section 1); the trend above the interest rate in Phase 4 (`docs/extension.md`) | Moskowitz, T. J., Ooi, Y. H. and Pedersen, L. H. (2012). Time Series Momentum. *Journal of Financial Economics*, 104(2), 228–250. |
 | Mean-variance optimization | why the weights are 1 / volatility (`docs/portfolio_rules.md`, section 1) | Markowitz, H. (1952). Portfolio Selection. *The Journal of Finance*, 7(1), 77–91. |
 | Weights in proportion to 1 / volatility | allocation (`portfolio.allocate`) | Maillard, S., Roncalli, T. and Teïletche, J. (2010). The Properties of Equally Weighted Risk Contribution Portfolios. *The Journal of Portfolio Management*, 36(4), 60–70 (1 / volatility is the special case without correlations). |
 | Equal weights (1/N) as a benchmark | benchmarks (`validation.equal_weights`) | DeMiguel, V., Garlappi, L. and Uppal, R. (2009). Optimal Versus Naive Diversification: How Inefficient Is the 1/N Portfolio Strategy? *The Review of Financial Studies*, 22(5), 1915–1953. |
@@ -301,7 +302,7 @@ The methods are well known; the code that implements them is our own. These are 
 | Sharpe ratio | `backtest.compute_metrics`, `simulate.metrics` | Sharpe, W. F. (1994). The Sharpe Ratio. *The Journal of Portfolio Management*, 21(1), 49–58. |
 | Trading only outside a band around the target when trades cost money | hold rule (`portfolio.trade_or_hold`, version 1.1) | Constantinides, G. M. (1986). Capital Market Equilibrium with Transaction Costs. *Journal of Political Economy*, 94(4), 842–862. Leland, H. E. (2000). Optimal Portfolio Implementation with Transactions Costs and Capital Gains Taxes. Working paper, Haas School of Business, University of California, Berkeley. |
 
-The data sources (Yahoo Finance, TEFAS) and the sources for the trading and settlement rules (U.S. Securities and Exchange Commission, Borsa Istanbul, TEFAS and KAP fund documents) are listed in [`docs/data_dictionary.md`](docs/data_dictionary.md).
+The policy interest rates of Phase 4 are from the Bank for International Settlements (BIS), Central bank policy rates, https://data.bis.org/topics/CBPOL (downloaded on December 14, 2026). The data sources (Yahoo Finance, TEFAS, BIS) and the sources for the trading and settlement rules (U.S. Securities and Exchange Commission, Borsa Istanbul, TEFAS and KAP fund documents) are listed in [`docs/data_dictionary.md`](docs/data_dictionary.md).
 
 ## Notes
 
