@@ -13,6 +13,8 @@ The sources of the methods (moving averages, 1 / volatility weights, equal-weigh
 
 **The numbers below use the prices until November 5, 2026** (the US close of that day; for the Turkish funds the market until November 4). The daily update computes everything again with new prices, so `validation.json` and the notebook can show slightly different numbers later.
 
+**The tables in sections 3 and 4, and the first table of section 5, are the Phase 3 results of version 1.0**, which decided every Friday. Since December 2026 `validation.py` tests the current version, 1.2, over the whole history: decisions on Monday, orders on Wednesday, a full decision every second week and only a check in between ([`portfolio_rules.md`](portfolio_rules.md)). So `validation.json`, the site and the notebook show the numbers of version 1.2, with versions 1.1 and 1.0 next to it in the sensitivity table. The comparison of the schedules is at the end of section 5.
+
 **These results are development and validation evidence, not an untouched final test.** We have seen them, and we may use them to change the algorithm in the next phases. Only the real-time competition (Phase 5) tests the algorithm on market outcomes that nobody has seen.
 
 ## 1. How a portfolio is simulated
@@ -25,8 +27,8 @@ The strategy and both benchmarks go through the same function (`simulate` in `sc
 | Reporting currency | Turkish lira. US ETFs are valued as dollar price × USD/TRY rate |
 | Prices | adjusted closing prices of the US ETFs (dividends included); TEFAS prices of the Turkish funds, moved back by one business day to the market day they come from |
 | Exchange rate | for the US close of day D, the first USD/TRY value dated after D (Yahoo takes the value of a day in its first hours, London time, so this is the value closest in time to the US close). On the last day of the data there is no later value yet; then the value dated that day is used |
-| Decision | every Friday, with the prices known on that day (Phase 2) |
-| Orders | on the next day on which both markets are open (normally Monday) |
+| Decision | versions 1.0 and 1.1: every Friday; version 1.2: every Monday, as a full decision every second week and only a check in between. Always with the prices known on that day. The weekly benchmark is always rebalanced with the prices of Friday |
+| Orders | on the first day, two days after the decision or later, on which both markets are open (normally Monday for a Friday decision and Wednesday for a Monday decision) |
 | Fill price | the closing price of the order day, which is not known when the decision is made. For a Turkish mutual fund this is the price calculated at the end of the order day |
 | Sales and purchases | everything above its target weight is sold first. A purchase is made only so that its payment is not due before the money from the sales has arrived (settlement days of every instrument, data dictionary section 7; US ETFs T+2 before May 28, 2024 and T+1 after). A purchase that has to wait is made on a later day at that day's closing price; until then the money is held as cash |
 | Costs | 0.1% commission on every trade (`COMMISSION`), plus 0.2% for changing lira into dollars or back on every trade of a US ETF (`FX_COST`). The costs are paid from the portfolio |
@@ -48,7 +50,7 @@ Both benchmarks use the same 20 instruments as the strategy and start on the sam
 
 | Benchmark | Rule | Market allocation |
 |---|---|---|
-| **Equal weights, weekly** | every instrument gets 1/20 = 5% on every decision day, no cash | 50% Türkiye and 50% United States after every weekly rebalance (on average 49.94% / 49.95%; the rest is money waiting for settlement) |
+| **Equal weights, weekly** | every instrument gets 1/20 = 5% every week, with the prices of Friday, no cash | 50% Türkiye and 50% United States after every weekly rebalance (on average 49.94% / 49.95%; the rest is money waiting for settlement) |
 | **Equal weights, buy and hold** | 5% in every instrument on the first order day, then never traded again | starts at 50% / 50%; the weights drift with the prices: 49.07% Türkiye and 50.93% United States at the end, 50.74% / 49.26% on average |
 
 The strategy held on average **60.48% in Türkiye, 39.20% in the United States and 0.32% in cash** (money waiting for the settlement of a sale), and 58.73% / 41.27% at the end.
@@ -143,6 +145,20 @@ The strategy with other settings over the whole period (same start, capital and 
 - With a limit of 25% the result is the same as with 20%: in this period no instrument reached 20% through its score. A weight of 20% appeared only in 16 weeks in which one instrument alone filled the minimum of its market, and that gives the same weight with both limits. A limit of 15% was reached in 21 weeks.
 - The costs take about 13 percentage points of total return over four years (no costs: 386.50%, with costs: 373.72%).
 
+**The decision schedule (version 1.2, prices until December 11, 2026).** All rows start on October 5, 2022 with the same capital and use the 2-point band. The full weeks of version 1.2 are counted back from its first decision, December 21, 2026.
+
+| Decision schedule | Yearly return | Volatility | Max drawdown | Turnover / year | Weeks with trades (of 219) |
+|---|---:|---:|---:|---:|---:|
+| every Friday, orders on Monday (version 1.1) | 44.59% | 9.01% | −6.14% | 1.46 | 139 |
+| every Monday, orders on Wednesday | 43.94% | 9.01% | −6.19% | 1.48 | 138 |
+| **every two weeks with a check in between (version 1.2)** | **44.16%** | **9.00%** | **−6.04%** | **1.46** | **95** |
+| every four weeks with checks in between | 44.47% | 9.04% | −6.26% | 1.38 | |
+
+- The schedule makes almost no difference: the yearly return lies between 43.94% and 44.59%, with the same risk. Version 1.2 earned 0.4 points per year less than version 1.1. **It was not chosen for a higher return.** It avoids the weekend between the decision and the orders, it lets payments settle inside the week, and it makes fewer decisions (trades in 95 weeks instead of 139).
+- The value traded per year is the same. Fewer decisions do not mean less trading here, because the 2-point band already removed the small trades.
+- In the same period both benchmarks returned more in total: 379.16% (weekly) and 364.42% (buy and hold) against 361.93% for version 1.2. The strategy was calmer: a maximum drawdown of −6.04% against −10.34% and −16.01%.
+- In the rolling validation the walk-forward strategy is now a little ahead of the fixed setting (182.40% against 177.91%), in section 4 it was behind. The sign changes with the version and the period, so seven windows cannot show that choosing the setting helps or hurts.
+
 ## 6. Weaknesses and possible improvements
 
 **Weaknesses**
@@ -175,6 +191,7 @@ cd scripts && python validation.py    # only the validation, with the data alrea
 
 The script checks itself and stops with an error if a check fails:
 
+- **Order days:** for every Friday of the history the order day is the same as before version 1.2, so the old results do not change.
 - **Buy-and-hold formula:** the value of the buy-and-hold benchmark is computed again with a formula that can be checked by hand, value(t) = Σ capital / 20 × price(t) / (price at purchase × (1 + cost)). The two results differ by less than 0.000001 lira.
 - **No future data:** everything is computed again as if the data had been downloaded on June 30, 2025 (every price file and the exchange rate file end on that day). The portfolio values until the day before are exactly the same as with the full data. We also tested the check itself: with a deliberate error that lets the Turkish prices of the next day into the simulation, it stops with an error.
 - **Portfolio rules:** every week of every setting is checked with the Phase 2 rules (no negative weight, limits, sum 100%), and the simulation stops if cash becomes negative.

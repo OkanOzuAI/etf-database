@@ -1,7 +1,7 @@
 """Step 4 - Portfolio weights (Phase 2).
 
-Every Friday the algorithm looks at the prices up to that day and decides which
-share of the portfolio goes to each instrument. The rest stays in cash.
+On every decision day (decision_days) the algorithm looks at the prices up to that day and
+decides which share of the portfolio goes to each instrument. The rest stays in cash.
 Only price signals are used: the trend (two moving averages) and the volatility.
 The signals are computed in the instrument's own currency; the exchange rate is
 not a signal. The result is written to public/data/portfolio.json.
@@ -14,12 +14,34 @@ import config
 
 CASH = "CASH"
 VERSION_1_0 = "1.0 (price only)"          # the starting algorithm of the competition (git tag v1.0)
-VERSION = "1.1 (price only, hold band)"    # the current version: 1.0 plus the hold rule (trade_or_hold)
+VERSION_1_1 = "1.1 (price only, hold band)"  # 1.0 plus the hold rule (trade_reasons)
+VERSION = "1.2 (price only, two-week schedule)"  # the current version: 1.1 plus the new decision days
 
 
 def version(decision_day):
     """The algorithm version that makes the decision of this day."""
-    return VERSION if decision_day >= config.HOLD_BAND_FROM else VERSION_1_0
+    if decision_day >= config.FIRST_MONDAY_DECISION:
+        return VERSION
+    return VERSION_1_1 if decision_day >= config.HOLD_BAND_FROM else VERSION_1_0
+
+
+def decision_days(first_day, last_day):
+    """The decision days between two days: Fridays until LAST_FRIDAY_DECISION, then Mondays from FIRST_MONDAY_DECISION."""
+    fridays = pd.date_range(first_day, min(last_day, pd.Timestamp(config.LAST_FRIDAY_DECISION)), freq="W-FRI")
+    mondays = pd.date_range(max(first_day, pd.Timestamp(config.FIRST_MONDAY_DECISION)), last_day, freq="W-MON")
+    return fridays.append(mondays)
+
+
+def is_check_week(decision_day):
+    """True for a Monday between two full decisions. On such a day we only check (see trade_reasons).
+
+    The full decisions are counted in both directions from FIRST_MONDAY_DECISION, so the rule also
+    works for the simulation of the years before. The Friday decisions were all full decisions.
+    """
+    weeks = (decision_day - pd.Timestamp(config.FIRST_MONDAY_DECISION)).days // 7
+    return decision_day.weekday() == 0 and weeks % config.FULL_DECISION_EVERY != 0
+
+
 MARKET_MINIMUM = "needed for the market minimum"  # reason of a trade, used in two places
 TOLERANCE = 1e-9              # two weights that differ by less than this are counted as equal
 
@@ -136,10 +158,16 @@ def allocate(uptrend, volatility, market):
     return weights
 
 
-def weekly_weights(trend, volatility, first_day, market=MARKETS):
-    """Runs the allocation for every Friday. Returns one row of weights per decision day."""
+def weekly_weights(trend, volatility, first_day, market=MARKETS, weekday=None):
+    """Runs the allocation for every decision day. Returns one row of weights per decision day.
+
+    weekday: "W-FRI" or "W-MON" to decide on this day in every week, instead of on the real
+    decision days. The historical validation uses it to run one version over the whole history.
+    """
+    last_day = trend.index[-1]
+    days = decision_days(first_day, last_day) if weekday is None else pd.date_range(first_day, last_day, freq=weekday)
     rows = {}
-    for day in pd.date_range(first_day, trend.index[-1], freq="W-FRI"):
+    for day in days:
         # Only the signals of this day are used. They were computed from prices up to this
         # day, so no later price can enter the decision. The weights apply from the next trading day.
         rows[day] = allocate(trend.loc[day], volatility.loc[day], market)
@@ -150,12 +178,15 @@ def weekly_weights(trend, volatility, first_day, market=MARKETS):
     return weights
 
 
-def trade_reasons(target, current, band, market=MARKETS):
+def trade_reasons(target, current, band, market=MARKETS, check_only=False):
     """Decides for every fund whether it is traded to its target this week or kept as it is, and why.
 
     target:  the weights of ALLOCATE for this week,
     current: the weights the portfolio has now (last week's holdings, moved by the prices),
     band:    a fund whose target is closer than this to its current weight is kept.
+    check_only: a week between two full decisions (version 1.2). Every fund is kept, unless the
+             trend of a held fund ended or a limit is broken (a fund above the limit per fund, a
+             market below its minimum). Then the full decision is made this week.
     Returns a Series: the reason of the trade to the target (BUY or SELL), or "" = KEEP.
     A fund with more than one reason gets the first one.
 
@@ -170,6 +201,13 @@ def trade_reasons(target, current, band, market=MARKETS):
     With band = 0 every fund is traded to its target (version 1.0).
     """
     reason = pd.Series("", index=target.index)
+    if check_only:
+        ended = ((target <= TOLERANCE) & (current > TOLERANCE)).any()
+        broken = (current > config.MAX_WEIGHT + TOLERANCE).any() or any(
+            current[market == name].sum() < config.MIN_MARKET_WEIGHT - TOLERANCE for name in market.unique()
+        )
+        if not (ended or broken):
+            return reason
 
     def trade(funds, why):
         """Trades these funds. A fund that is already traded keeps its first reason."""
@@ -199,9 +237,9 @@ def trade_reasons(target, current, band, market=MARKETS):
     return reason
 
 
-def trade_or_hold(target, current, band, market=MARKETS):
+def trade_or_hold(target, current, band, market=MARKETS, check_only=False):
     """True for a fund that is traded to its target, False for a fund that is kept (see trade_reasons)."""
-    return trade_reasons(target, current, band, market) != ""
+    return trade_reasons(target, current, band, market, check_only) != ""
 
 
 def weights_after(target, current, trade):
@@ -228,7 +266,7 @@ def actions(target, current, trade):
     names = pd.Series("KEEP", index=target.index)
     names[trade & (target > current + TOLERANCE)] = "BUY"
     names[trade & (target < current - TOLERANCE)] = "SELL"
-    names[(target <= TOLERANCE) & (current <= TOLERANCE)] = "-"
+    names[(current <= TOLERANCE) & ((target <= TOLERANCE) | ~trade)] = "-"  # also a new fund that has to wait for the full decision
     return names
 
 

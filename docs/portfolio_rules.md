@@ -17,8 +17,9 @@ Steps 1 to 4 are `ALLOCATE` and give the target weights. Step 5 is `TRADE_OR_HOL
 | Rule | Value | Where |
 |---|---|---|
 | Investment universe | 10 US-listed ETFs and 10 Turkish funds | `SYMBOLS` in `scripts/config.py` |
-| Decision | once a week, with the prices published up to and including Friday (for Turkish funds this is the market until Thursday; see the data dictionary, section 5) | `weekly_weights` |
-| When it applies | from the next trading day (normally Monday) until the next decision | |
+| Decision day | Monday, with the prices published up to and including that day (for Turkish funds this is the market until Friday; see the data dictionary, section 5). Every second Monday is a full decision, the first one on December 21, 2026; on the Monday in between we only check | `decision_days`, `is_check_week` |
+| Orders | on Wednesday, or on the next day on which both markets are open; the weights apply until the orders of the next decision | `ORDER_DELAY_DAYS` |
+| Before version 1.2 | a full decision every Friday until December 11, 2026, with orders normally on Monday | `LAST_FRIDAY_DECISION` |
 | Signals | price only: trend and volatility, in the instrument's own currency | `compute_signals` |
 | Trend (asset selection) | uptrend if the 50-day average price is above the 200-day average | `SMA_SHORT`, `SMA_LONG` |
 | Volatility | standard deviation of the last 63 daily returns, as a yearly value | `VOL_WINDOW` |
@@ -30,7 +31,7 @@ Steps 1 to 4 are `ALLOCATE` and give the target weights. Step 5 is `TRADE_OR_HOL
 | Not allowed | negative weights (short selling) and a total above 100% (borrowing) | `check_rules` |
 | Reporting currency | Turkish lira | `REPORT_CURRENCY` |
 
-**Observation window.** The longest window is 200 trading days. An instrument has no signal before it has 200 prices, so the first decision is on the first Friday on which all 20 instruments have 200 prices (August 26, 2022 with the prices until November 5, 2026). This day moves forward over time, because TEFAS gives only the last 60 months.
+**Observation window.** The longest window is 200 trading days. An instrument has no signal before it has 200 prices, so the first decision in the historical validation is on the first decision day on which all 20 instruments have 200 prices (Monday, October 3, 2022 with the prices until December 11, 2026). This day moves forward over time, because TEFAS gives only the last 60 months.
 
 **Why these limits?**
 
@@ -51,13 +52,23 @@ Steps 1 to 4 are `ALLOCATE` and give the target weights. Step 5 is `TRADE_OR_HOL
 
 **When to trade: the hold rule (version 1.1, from December 4, 2026).** `ALLOCATE` gives the target weights. The current weights are different, because the prices moved since the last decision. A trade from the current weight to the target costs money (0.1% commission, 0.3% for a US ETF with the exchange cost), and a small difference to the target is not worth that cost: the risk of being 1 point away from the target for one week is tiny compared with the cost of trading it away every week. So a fund whose target is closer than 2 percentage points to its current weight is **kept** (the action KEEP; until December 11, 2026 it was called HOLD); otherwise it is **bought or sold** to its target. When a sale (for example of a fund whose trend ended) would leave more than 2 points of cash, the funds below their targets are bought too, so the money does not wait in cash without interest. Trading only outside a band around the target is the known best policy when trades have a proportional cost (Constantinides, 1986; Leland, 2000). How the band of 2 points was chosen is in [`competition.md`](competition.md), section 3.
 
+**When to decide: the schedule (version 1.2, from December 21, 2026).**
+
+- *Monday decides, Wednesday trades.* The decision uses the prices up to Monday's close, it is published on Tuesday, and the orders are given on Wednesday. The longest settlement is two business days, so the payments arrive on Friday, in the same week. With a Friday decision the orders always had to wait for the weekend (3.1 days on average in the history, now 2.1).
+- *A full decision every second Monday.* The trend and the volatility change slowly, so a decision every week is not needed.
+- *Only a check on the Monday in between.* Every fund is kept, unless the trend of a held fund ended, a fund is above 20% or a market is below 20%. Then the full decision is made in that week. A trend that ends on a Thursday is therefore sold after the next Monday, not on the next day.
+- *Still one announcement every week*, also when nothing changes, because the project asks for it.
+- *A decision that is published too late has no trades.* If the announcement is not published before its order day (Istanbul time), every fund is kept until the next decision.
+
+The change was **not** made for a higher return: the history shows almost no difference ([`validation.md`](validation.md), section 5). It avoids the weekend between the decision and the orders, it lets payments settle inside the week, and it makes fewer decisions.
+
 ## 2. Weekly decision procedure
 
-1. On Saturday, after 03:00 Istanbul time (00:00 UTC), download and clean the prices (`python run_all.py`). The script only takes days that have ended in UTC, so a run on Friday evening does not have Friday's prices yet. The automatic update on GitHub does this at 01:30 UTC.
-2. For every instrument compute the two signals from its prices up to Friday.
+1. On Tuesday, after 03:00 Istanbul time (00:00 UTC), download and clean the prices (`python run_all.py`). The script only takes days that have ended in UTC, so a run on Monday evening does not have Monday's prices yet. The automatic update on GitHub does this at 01:30 UTC, and on Tuesdays again at 06:30 UTC in case the first run failed.
+2. For every instrument compute the two signals from its prices up to Monday.
 3. Run `ALLOCATE` (below). The result is one target weight per instrument and a cash weight; together they are 100% (`public/data/portfolio.json`).
-4. Run `TRADE_OR_HOLD` (below, version 1.1): compare every target with the current weight and decide BUY, SELL or KEEP, with the reason (`scripts/decide.py`, `public/data/decision.json`).
-5. Announce the weights after the trades, the total of each market and the cash (the Portfolio page of the dashboard and `archive/announcements/`). The orders are given on the next trading day. Nothing is changed before the next Friday.
+4. Run `TRADE_OR_HOLD` (below), as a full decision or only as a check: compare every target with the current weight and decide BUY, SELL or KEEP, with the reason (`scripts/decide.py`, `public/data/decision.json`).
+5. Announce the weights after the trades, the total of each market and the cash (the Portfolio page of the dashboard and `archive/announcements/`). The orders are given on Wednesday. Nothing is changed before the next decision. The Portfolio page also has a "Trend watch" line, updated every day: it says whether a held fund has lost its uptrend since then. It is information only, not a trade.
 
 ## 3. Pseudocode
 
@@ -110,7 +121,11 @@ CAP(w):
         for i in free:  w[i] = w[i] + excess * w[i] / sum(w[j] for j in free)
 
 
-TRADE_OR_HOLD(target, current):                       # version 1.1, BAND = 2 percentage points
+TRADE_OR_HOLD(target, current, check_only):           # BAND = 2 percentage points
+    if check_only:                                     # version 1.2: the Monday between two full decisions
+        ended  = any i with target[i] = 0 and current[i] > 0
+        broken = any i with current[i] > MAX_WEIGHT, or any market m with total(current in m) < MIN_MARKET_WEIGHT
+        if not ended and not broken:  KEEP every instrument and stop
     for each instrument i:
         trade[i] = |target[i] - current[i]| >= BAND
                    or (target[i] = 0 and current[i] > 0)    # trend ended: sell all
@@ -149,7 +164,7 @@ What the steps do:
 
 ## 4. Computational complexity
 
-Let `n` be the number of instruments, `T` the number of days in the price history and `D` the number of weekly decisions (about `T / 5`).
+Let `n` be the number of instruments, `T` the number of days in the price history and `D` the number of weekly decisions, full decisions and checks together (about `T / 5`).
 
 | Part | Time | Why |
 |---|---|---|
@@ -180,14 +195,14 @@ These results match the table in section 4: the algorithm is close to linear in 
 ## 6. How future data is kept out
 
 - A moving average or a volatility of day `d` is computed only from prices up to day `d`.
-- The decision of a Friday reads only the signals of that Friday. On a market holiday the last known signal is used, never a later one.
-- The weights apply from the next trading day, so the decision never earns the return of its own day.
+- A decision reads only the signals of its decision day. On a market holiday the last known signal is used, never a later one.
+- The orders are given two days after the decision or later, so the decision never earns the return of its own day.
 - **Test.** The notebook recomputes several decisions after deleting all prices after the decision day. The weights are exactly the same as in the full run. If any later price entered a decision, the two would differ.
 
 ## 7. Known limits of this version
 
 - The trend is measured in nominal prices. With high inflation the price of almost every lira fund rises, so lira funds are in an "uptrend" most of the time.
 - Volatility is measured in the instrument's own currency. For an investor who counts in lira, a US ETF also carries the risk of the exchange rate, which this version does not see.
-- A Turkish price is one trading day older than its date (see the data dictionary, section 5). On Friday the signals of the Turkish funds know the market until Thursday.
+- A Turkish price is one trading day older than its date (see the data dictionary, section 5). On Monday the signals of the Turkish funds know the market until Friday.
 - The rules use fixed settings (50, 200, 63 days; 20%; 10%). Phase 3 tested how sensitive the results are to them ([`validation.md`](validation.md), section 5).
 - `ALLOCATE` only produces target weights. Trading costs, settlement days and the gap between a decision and its execution are simulated in the historical validation of Phase 3 ([`validation.md`](validation.md), section 1). Since version 1.1 the weekly decision also looks at the current weights (`TRADE_OR_HOLD`).

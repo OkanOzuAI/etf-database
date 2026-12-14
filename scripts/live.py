@@ -121,10 +121,10 @@ def main():
     days = announced.index
 
     # The archived starting algorithm: version 1.0 run on the same prices (target weights,
-    # brought back to the target every week, no hold band).
-    archived = validation.strategy_weights(portfolio.load_prices(), {}).reindex(days).fillna(0)
-
-    benchmark = validation.equal_weights(days)
+    # brought back to the target every Friday, no hold band). It and the benchmarks keep their
+    # own schedule; only the announced strategy follows the new decision days of version 1.2.
+    archived = validation.strategy_weights(portfolio.load_prices(), {}, weekday="W-FRI").loc[days[0]:]
+    benchmark = validation.equal_weights(archived.index)
     results = {
         STRATEGY: simulate.simulate(announced, data, holds=holds),
         ARCHIVED: simulate.simulate(archived, data),

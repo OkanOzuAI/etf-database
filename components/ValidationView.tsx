@@ -117,14 +117,20 @@ export default function ValidationView({ validation }: { validation: Validation 
   const defaultRow = sensitivity.find((row) => row.default);
   const noCosts = sensitivity.find((row) => row.setting === "No costs");
 
+  // ---- The decision schedules, all with the hold band ----
+  const schedules = sensitivity.filter((row) => row.setting.startsWith("Decision schedule") && !row.setting.includes("no hold band"));
+  const scheduleReturns = schedules.map((row) => row.cagr_pct);
+  const everyFriday = schedules.find((row) => row.setting.includes("every Friday"));
+  const current = schedules.find((row) => row.default);
+
   return (
     <div className="space-y-6">
       {/* ---- What this view is ---- */}
       <header>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">Historical validation against benchmarks</h1>
         <p className="mt-3 max-w-3xl text-ink-2 sm:text-lg">
-          The weekly algorithm is tested on past prices with real trading rules and costs, and compared with two simple
-          portfolios of the same 20 funds.
+          The current algorithm, version {validation.version}, is tested on past prices with real trading rules and costs,
+          and compared with two simple portfolios of the same 20 funds.
         </p>
         <p className="mt-3 max-w-3xl text-sm text-ink-2">
           These results are development and validation evidence, not an untouched final test: we have seen them and may
@@ -219,13 +225,18 @@ export default function ValidationView({ validation }: { validation: Validation 
       {/* ---- Parameter sensitivity ---- */}
       <Card
         title="Parameter sensitivity"
-        description="The strategy with other settings over the whole period, with the same start, capital and costs. The first rows are the settings of the rolling validation; then one setting at a time is changed, and finally the costs."
+        description="The strategy with other settings over the whole period, with the same start, capital and costs. The first rows are the settings of the rolling validation; then one setting at a time is changed: the limits, the hold band, the days on which decisions are made, and finally the costs."
       >
         <SensitivityTable rows={sensitivity} />
         <Findings
           items={[
             `The trend and volatility windows change the total return only between ${formatPercent(Math.min(...gridReturns))} and ${formatPercent(Math.max(...gridReturns))}, so the result does not depend on one lucky setting.`,
             "The volatility floor decides how much of the portfolio goes to the calm lira funds: a lower floor gives them more weight, a higher floor gives the other funds more.",
+            ...(everyFriday && current
+              ? [
+                  `The decision schedule makes almost no difference: the yearly return lies between ${formatPercent(Math.min(...scheduleReturns))} and ${formatPercent(Math.max(...scheduleReturns))}. Version 1.2 (${formatPercent(current.cagr_pct)}) was not chosen for a higher return than version 1.1 (${formatPercent(everyFriday.cagr_pct)}): it avoids the weekend between the decision and the orders, lets payments settle inside the week and makes fewer decisions.`,
+                ]
+              : []),
             ...(defaultRow && noCosts
               ? [
                   `The costs took ${formatNumber(noCosts.total_return_pct - defaultRow.total_return_pct)} percentage points of total return (${formatPercent(noCosts.total_return_pct)} without costs, ${formatPercent(defaultRow.total_return_pct)} with them).`,
@@ -242,14 +253,14 @@ export default function ValidationView({ validation }: { validation: Validation 
             <li>{`Starting capital ${capital}, reported in Turkish lira. A US ETF is valued with the first USD/TRY rate after the US close.`}</li>
             <li>
               {
-                "A decision uses the prices up to Friday. The orders are given on the next day on which both markets are open and filled at that day's closing price, which is not known on Friday."
+                "The strategy decides with the prices up to Monday: a full decision every second week, only a check in between. The orders are given on Wednesday, or on the next day on which both markets are open, and filled at that day's closing price, which is not known on Monday."
               }
             </li>
             <li>{"Sales come first. A purchase waits until the money of the sales has arrived (settlement days of every fund)."}</li>
             <li>{`Costs: ${formatRate(assumptions.commission)} commission on every trade, and ${formatRate(assumptions.fx_cost)} for changing lira into dollars or back on every US trade. Cash earns no interest; no borrowing, no short selling.`}</li>
             <li>
               {
-                "Benchmarks: the same 20 funds with 1/20 each. \"Equal weights, rebalanced weekly\" goes back to 1/20 every week (50% Türkiye, 50% United States). \"Buy and hold\" is bought once and never traded again, so its weights drift with the prices."
+                "Benchmarks: the same 20 funds with 1/20 each. \"Equal weights, rebalanced weekly\" goes back to 1/20 every week, with Friday's prices and orders on Monday (50% Türkiye, 50% United States). \"Buy and hold\" is bought once and never traded again, so its weights drift with the prices. Both make their first purchase on the same day as the strategy."
               }
             </li>
           </List>

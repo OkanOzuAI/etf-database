@@ -1,5 +1,6 @@
 import { formatDate, formatPercent } from "@/lib/format";
 import type { Action, Decision, DecisionRow } from "@/lib/types";
+import { weekNote } from "./Algorithm";
 import Card from "./Card";
 import { ColorKey, HeadCell, Table, ValueCell } from "./TableParts";
 
@@ -27,6 +28,7 @@ export default function DecisionTable({ decision, colors }: Props) {
   const rows = decision.rows
     .filter((row) => row.current > 0 || row.target > 0 || row.weight > 0)
     .sort((a, b) => a.market.localeCompare(b.market) || b.weight - a.weight);
+  const note = weekNote(decision);
   const count = (action: Action) => decision.rows.filter((row) => row.action === action).length;
 
   return (
@@ -39,7 +41,7 @@ export default function DecisionTable({ decision, colors }: Props) {
       }
     >
       <p className="mb-3 text-sm text-ink-2">
-        {`Algorithm version ${decision.version}: ${count("BUY")} buy, ${count("SELL")} sell, ${count("KEEP")} keep.`}
+        {`Algorithm version ${decision.version}: ${count("BUY")} buy, ${count("SELL")} sell, ${count("KEEP")} keep.${note ? ` ${note}` : ""}`}
       </p>
       <Table>
         <thead>

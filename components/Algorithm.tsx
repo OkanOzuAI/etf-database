@@ -11,6 +11,15 @@ const UNITED_STATES = "United States";
 const MARKET_MINIMUM = "needed for the market minimum"; // reasons in decision.json (portfolio.py)
 const SALE_MONEY = "invests the money of a sale";
 
+// What kind of week the decision belongs to ("" for a full decision)
+export function weekNote(decision: Decision): string {
+  if (decision.late) return "This decision was published too late for its orders, so nothing is traded and the holdings stay.";
+  if (!decision.check_week) return "";
+  return decision.rows.some((row) => row.action === "BUY" || row.action === "SELL")
+    ? "Check week: the trend of a held fund ended or a limit was broken, so the full decision was made."
+    : "Check week: no held fund lost its uptrend and no limit is broken, so every fund is kept.";
+}
+
 type Props = { portfolio: Portfolio; decision: Decision };
 
 // The main algorithm in five steps, each with its result for the current decision, and under it
@@ -70,8 +79,8 @@ export default function Algorithm({ portfolio, decision }: Props) {
             },
             {
               name: "Trade or keep",
-              rule: `Trade if the target is ${band} points or more away, or if the trend ended. Otherwise keep. Smaller trades are made only to keep a market at its minimum or to invest the money of a sale.`,
-              result: tradeSummary(decision),
+              rule: `Trade if the target is ${band} points or more away, or if the trend ended. Otherwise keep. Smaller trades are made only to keep a market at its minimum or to invest the money of a sale. On the Monday between two full decisions we only check: we trade only if the trend of a held fund ended or a limit is broken.`,
+              result: `${weekNote(decision)} ${tradeSummary(decision)}`.trim(),
             },
           ]}
         />
@@ -175,7 +184,11 @@ function actionText(row: DecisionRow, decision: Decision, minimum: number): stri
       .join(", ");
 
   let why = `Reason: ${row.reason}.`;
-  if (row.action === "KEEP") why = `The gap is smaller than ${band} points, so the fund is kept.`;
+  if (row.action === "KEEP") {
+    const traded = decision.rows.some((other) => other.action === "BUY" || other.action === "SELL");
+    const ruleUsed = !decision.late && (!decision.check_week || traded); // was the 2-point rule used this week?
+    why = ruleUsed ? `The gap is smaller than ${band} points, so the fund is kept.` : weekNote(decision);
+  }
   if (row.reason === MARKET_MINIMUM) {
     // The total of this market if its funds with this reason were kept as they are
     const market = decision.rows.filter((other) => other.market === row.market);

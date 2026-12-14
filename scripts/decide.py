@@ -21,6 +21,33 @@ import live
 import portfolio
 import simulate
 
+CHECK_WEEK = "check week"  # reason of KEEP in a week in which nothing had to be done
+TOO_LATE = "published too late"  # reason of KEEP if the announcement was not published before its order day
+
+
+def published_late(day, now, announcements):
+    """True if the decision was (or would be) published on its order day or later, in Istanbul time.
+
+    Such a decision has no trades: the holdings stay as they are until the next decision.
+    For a decision that is already archived its own submission time counts, so a later run
+    gives the same answer.
+    """
+    submitted = {item["decision_day"]: item["submitted_at"] for item in announcements}.get(day, now)
+    return pd.Timestamp(submitted).tz_convert("Europe/Istanbul").strftime("%Y-%m-%d") >= announce.order_day(day)
+
+
+def trend_watch(rows):
+    """Which of the funds held now are not in an uptrend any more, with the latest prices. Information only, not a trade."""
+    trend, _, _ = portfolio.compute_signals(portfolio.load_prices())
+    today = trend.iloc[-1]
+    # A fund without an uptrend that has a target is held only for the minimum of its market, so it is left out
+    ended = [
+        row["symbol"] for row in rows
+        if row["weight"] > 0 and not today[row["symbol"]] and (row["uptrend"] or row["target"] == 0)
+    ]
+    return {"as_of": trend.index[-1].strftime("%Y-%m-%d"), "ended": ended}
+
+
 def current_weights(decision_day, announcements):
     """Weights of the portfolio on the decision day, from the announcements made before it.
 
@@ -50,9 +77,15 @@ def main():
     day = result["decision_day"]
     band = config.HOLD_BAND if day >= config.HOLD_BAND_FROM else 0.0
 
+    check_week = portfolio.is_check_week(pd.Timestamp(day))
+    announcements = announce.load_all()
+    late = published_late(day, result["updated_at"], announcements)
+
     target = pd.Series({item["symbol"]: item["weight"] / 100 for item in result["holdings"]})[simulate.SYMBOLS]
-    current, current_cash = current_weights(day, announce.load_all())
-    reasons = portfolio.trade_reasons(target, current, band)
+    current, current_cash = current_weights(day, announcements)
+    reasons = portfolio.trade_reasons(target, current, band, check_only=check_week)
+    if late:
+        reasons[:] = ""
     trade = reasons != ""
     weights = portfolio.weights_after(target, current, trade)
     weights[portfolio.CASH] = max(0.0, 1 - weights.sum())
@@ -61,7 +94,10 @@ def main():
     # A kept fund is not traded, so its current weight is its announced weight.
     percent = portfolio.to_percent(weights)
     names = portfolio.actions(target, current, trade)
-    reasons[names == "KEEP"] = f"closer than {band * 100:g} points"
+    keep = f"closer than {band * 100:g} points"
+    if check_week and not trade.any():
+        keep = CHECK_WEEK
+    reasons[names == "KEEP"] = TOO_LATE if late else keep
     reasons[names == "-"] = ""
     uptrend = pd.Series({item["symbol"]: item["uptrend"] for item in result["holdings"]})
     reasons[(reasons == "new uptrend") & ~uptrend] = portfolio.MARKET_MINIMUM  # bought only for its market
@@ -85,6 +121,7 @@ def main():
     ]
     totals = {name: round(sum(row["weight"] for row in rows if row["market"] == name), 2) for name in portfolio.MARKETS.unique()}
 
+    next_day = portfolio.decision_days(pd.Timestamp(day) + pd.Timedelta(days=1), pd.Timestamp(day) + pd.Timedelta(days=14))[0]
     backtest.write_json(
         config.OUTPUT_DIR / "decision.json",
         {
@@ -92,6 +129,15 @@ def main():
             "decision_day": day,
             "version": portfolio.version(day),
             "hold_band": band,
+            "check_week": check_week,  # only a check, between two full decisions
+            "late": late,              # published too late for its orders: no trades
+            "orders_on": announce.order_day(day),
+            "next_decision": {
+                "day": next_day.strftime("%Y-%m-%d"),
+                "check_week": portfolio.is_check_week(next_day),
+                "orders_on": announce.order_day(next_day),
+            },
+            "trend_watch": trend_watch(rows),
             "data_until": result["data_until"],
             "usdtry": result["usdtry"],
             "current_cash": round(float(current_cash * 100), 2),

@@ -3,9 +3,10 @@
 Turns weekly target weights into trades and values the portfolio every day. The rules
 follow the data dictionary (sections 5, 7 and 8):
 
-- A decision uses the prices up to Friday. The orders are given on the next day on which
-  both markets are open (normally Monday) and are filled at that day's closing price,
-  which was not known when the decision was made.
+- A decision uses the prices up to its day. The orders are given on the first day on which both
+  markets are open, two days later or after that (Monday decision: normally Wednesday; Friday
+  decision: normally Monday). They are filled at that day's closing price, which was not known
+  when the decision was made.
 - Sales come first. A purchase is made only so that its payment is not due before the
   money from the sales has arrived (settlement days of every instrument).
 - Every trade pays COMMISSION. A trade of a US ETF also pays FX_COST, because lira has
@@ -115,7 +116,7 @@ def settlement_days(day):
 
 
 def order_days(decision_days, own):
-    """For every decision day: the first later day on which both markets are open.
+    """For every decision day: the first day, ORDER_DELAY_DAYS later or after that, on which both markets are open.
 
     Returns {position of the order day in the price table: decision day}.
     Decisions without such a day in the data (the most recent one) are left out.
@@ -125,20 +126,22 @@ def order_days(decision_days, own):
     both_open = own.index[us_open & tr_open]
     orders = {}
     for decision in decision_days:
-        later = both_open[both_open > decision]
+        later = both_open[both_open >= decision + pd.Timedelta(days=config.ORDER_DELAY_DAYS)]
         if len(later) > 0:
             orders[own.index.get_loc(later[0])] = decision
     return orders
 
 
-def simulate(targets, data, commission=None, fx_cost=None, band=0.0, holds=None):
+def simulate(targets, data, commission=None, fx_cost=None, band=None, holds=None):
     """Simulates a portfolio that is brought to the target weights on every decision day.
 
-    band: the hold rule of version 1.1 (portfolio.trade_or_hold). A fund whose target is
-    closer than `band` to its current weight on the decision day is held, not traded.
-    With band = 0 every fund is brought to its target (version 1.0).
-    holds: instead of the band, the HOLD decisions that were announced: one row per decision
-    day, True for a fund that was held. Used to simulate the announced decisions exactly.
+    band: the hold rule (portfolio.trade_or_hold). A fund whose target is closer than `band` to
+    its current weight on the decision day is kept, not traded. On the Mondays between two full
+    decisions the rule only checks (portfolio.is_check_week, version 1.2).
+    Without a band every fund is brought to its target on every decision day (version 1.0 and
+    the benchmarks).
+    holds: instead of the band, the KEEP decisions that were announced: one row per decision
+    day, True for a fund that was kept. Used to simulate the announced decisions exactly.
 
     targets: one row per decision day, one column per instrument and a CASH column.
              A portfolio that is never rebalanced has only one row.
@@ -190,12 +193,12 @@ def simulate(targets, data, commission=None, fx_cost=None, band=0.0, holds=None)
             # A fund that is held gets its own value as its target, so it is neither bought nor sold.
             if holds is not None:
                 target = np.where(holds.loc[decision, SYMBOLS].to_numpy(dtype=bool), holding, target)
-            elif band > 0:
+            elif band is not None:
                 # The hold rule looks at the current weights with the prices known on the decision day.
                 known = units_before * data["known"].loc[:decision].iloc[-1].to_numpy()
                 current = pd.Series(known / (known.sum() + cash_before), index=SYMBOLS)
                 goal = pd.Series(weights[row_of[decision]], index=SYMBOLS)
-                trade = portfolio.trade_or_hold(goal, current, band).to_numpy()
+                trade = portfolio.trade_or_hold(goal, current, band, check_only=portfolio.is_check_week(decision)).to_numpy()
                 target = np.where(trade, target, holding)
 
             # Sales: everything above the target is sold at today's close

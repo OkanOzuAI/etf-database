@@ -120,7 +120,7 @@ export type MarketTotals = Record<string, number>;
 
 // One weekly decision in the history
 export type PortfolioWeek = {
-  date: string; // decision day (a Friday)
+  date: string; // decision day (a Friday until December 11, 2026, then a Monday)
   totals: MarketTotals;
   weights: Record<string, number>; // weight of every fund and of "CASH" (%)
 };
@@ -231,6 +231,11 @@ export type Decision = {
   decision_day: string;
   version: string;
   hold_band: number; // a rate: 0.02 = 2 percentage points (0 = version 1.0)
+  check_week: boolean; // a Monday between two full decisions: only a check
+  late: boolean; // published too late for its orders, so it has no trades
+  orders_on: string;
+  next_decision: { day: string; check_week: boolean; orders_on: string };
+  trend_watch: { as_of: string; ended: string[] }; // held funds that lost their uptrend, with the latest prices
   data_until: Record<string, string>;
   usdtry: number;
   current_cash: number; // cash now (%)

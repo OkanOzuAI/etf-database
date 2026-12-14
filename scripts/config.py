@@ -65,6 +65,12 @@ MIN_MARKET_WEIGHT = 0.20   # each market (Türkiye, United States) gets at least
 HOLD_BAND = 0.02           # version 1.1: a fund closer than 2 percentage points to its target is held, not traded
 HOLD_BAND_FROM = "2026-12-04"  # first decision day that uses the hold band (before it: version 1.0)
 
+# Decision schedule
+LAST_FRIDAY_DECISION = "2026-12-11"   # versions 1.0 and 1.1 decided every Friday until this day
+FIRST_MONDAY_DECISION = "2026-12-21"  # version 1.2 decides on Mondays from this day on; this one is a full decision
+FULL_DECISION_EVERY = 2               # weeks from one full decision to the next; on the Mondays in between we only check
+ORDER_DELAY_DAYS = 2                  # the orders are given this many days after the decision day, or on the next open day
+
 # Competition (Phase 5)
 DEVELOPER = "OkanOzuAI"                    # named in every weekly announcement
 SITE_URL = "https://etf-database.vercel.app"

@@ -53,7 +53,7 @@ export default function LiveView({ live }: { live: Live }) {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">Live competition</h1>
         <p className="mt-3 max-w-3xl text-ink-2 sm:text-lg">
-          Every weekly decision is published on this site the morning after its Friday and archived as it was published.
+          Every weekly decision is published on this site before its orders are given, and archived as it was published.
           Here the announced decisions are simulated with the same prices, costs and settlement rules as the historical
           validation, from the first competition week on.
         </p>
@@ -210,10 +210,10 @@ export default function LiveView({ live }: { live: Live }) {
           </li>
           <li>
             {
-              "The archived starting algorithm is version 1.0, run on the same new prices. It shows whether the changes made during the competition added value. While no change was in force, it is the same as the announced strategy."
+              "The archived starting algorithm is version 1.0, run on the same new prices. It shows whether the changes made during the competition added value. While no change was in force, it is the same as the announced strategy. It keeps deciding every Friday, and the weekly benchmark is also still rebalanced with Friday's prices; only the announced strategy decides on Mondays since December 21, 2026."
             }
           </li>
-          <li>{"Same rules as the historical validation: orders on the trading day after a decision at its closing price, settlement days, 0.1% commission and 0.2% exchange cost on US trades, cash without interest."}</li>
+          <li>{"Same rules as the historical validation: orders at the closing price of the order day (Monday for a Friday decision, Wednesday for a Monday decision), settlement days, 0.1% commission and 0.2% exchange cost on US trades, cash without interest."}</li>
         </ul>
       </Card>
     </div>

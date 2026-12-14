@@ -3,8 +3,8 @@
 The real data has 20 instruments, so we build random price series of any size
 and time the algorithm on them in three ways:
 - signals: moving averages and volatility of every instrument (compute_signals),
-- allocation: the weekly weights for every Friday (weekly_weights),
-- one decision: the weights of a single Friday (allocate) for very many instruments.
+- allocation: the weights for every decision day (weekly_weights),
+- one decision: the weights of a single decision day (allocate) for very many instruments.
 
 Usage:  python scripts/runtime_test.py
 """

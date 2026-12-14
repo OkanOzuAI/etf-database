@@ -7,8 +7,10 @@
    results of the last TRAIN_WEEKS weeks only, and then used for the next TEST_WEEKS
    weeks. Then the window moves forward by TEST_WEEKS weeks.
 3. Parameter sensitivity: the strategy is run with other settings over the whole period.
-The strategy is the current version (1.1): the weights of ALLOCATE with the hold rule
-(config.HOLD_BAND). Version 1.0 (no hold band) is also shown, for comparison.
+The strategy is the current version (1.2) over the whole history: the weights of ALLOCATE with
+the hold rule (config.HOLD_BAND), decided on Mondays, with a full decision every second week and
+only a check in between. Versions 1.1 (every Friday) and 1.0 (every Friday, no hold band) are also
+shown, for comparison. The benchmarks keep their own schedule: rebalanced every Friday, or never.
 The results are written to public/data/validation.json.
 """
 from contextlib import contextmanager
@@ -31,7 +33,7 @@ GRID = [
 ]
 DEFAULT = {"SMA_SHORT": config.SMA_SHORT, "SMA_LONG": config.SMA_LONG, "VOL_WINDOW": config.VOL_WINDOW}  # the setting in config.py
 
-# Hold bands compared with the one in config.py (0 = version 1.0: always trade to the target)
+# Hold bands compared with the one in config.py (0 = always trade to the target)
 BANDS = [0.0, 0.01, 0.03, 0.05]
 
 # Settings changed one at a time (the others stay as in config.py)
@@ -72,11 +74,14 @@ def label(settings):
     return ", ".join(f"{NAMES[name]} {value:.0%}" for name, value in settings.items())
 
 
-def strategy_weights(prices, settings):
-    """Weekly target weights of the Phase 2 algorithm with the given settings."""
+def strategy_weights(prices, settings, weekday="W-MON"):
+    """Weekly target weights of the Phase 2 algorithm with the given settings.
+
+    weekday: the decision day, Monday for version 1.2 and "W-FRI" for versions 1.0 and 1.1.
+    """
     with use_settings(settings):
         trend, volatility, first_day = portfolio.compute_signals(prices)
-        weights = portfolio.weekly_weights(trend, volatility, first_day)
+        weights = portfolio.weekly_weights(trend, volatility, first_day, weekday=weekday)
         portfolio.check_rules(weights)
     return weights
 
@@ -88,14 +93,25 @@ def equal_weights(decision_days):
     return weights
 
 
+def every_friday(weights, strategy):
+    """The rows of weights for a portfolio that decides every Friday but starts together with the strategy.
+
+    Its first decision is the first one of the strategy (a Monday), so both buy on the same day.
+    """
+    return pd.concat([strategy.iloc[:1], weights.loc[weights.index > strategy.index[0]]])
+
+
 def compare(strategy, data, start):
     """Simulates the strategy and both benchmarks from the decision day `start` on.
 
+    The weekly benchmark makes its first purchase together with the strategy and is then
+    rebalanced with the prices of every Friday.
     The buy-and-hold benchmark gets only the first row of equal weights: it is bought
     once and never rebalanced, so its weights drift with the prices.
     """
     days = strategy.index[strategy.index >= start]
-    benchmark = equal_weights(days)
+    fridays = pd.date_range(days[0], data["own"].index[-1], freq="W-FRI")
+    benchmark = equal_weights(days[:1].append(fridays))
     results = {
         "Strategy": simulate.simulate(strategy.loc[days], data, band=config.HOLD_BAND),
         "Equal weights, weekly": simulate.simulate(benchmark, data),
@@ -169,6 +185,22 @@ def check_no_future_data(prices, cut="2025-06-30"):
     return float(difference)
 
 
+def check_order_days(data):
+    """The order days of the Friday decisions must be the same as before version 1.2.
+
+    Until version 1.1 the orders were given on the first day after the decision on which both
+    markets are open. Now it is the first such day, two days after the decision or later. For a
+    Friday both rules must give the same day, so the old results do not change.
+    """
+    own = data["own"]
+    fridays = pd.date_range(own.index[0], own.index[-1], freq="W-FRI")
+    us = simulate.MARKET == simulate.US
+    both_open = own.index[own.loc[:, us].notna().any(axis=1) & own.loc[:, ~us].notna().any(axis=1)]
+    before = {both_open[both_open > day][0]: day for day in fridays if (both_open > day).any()}
+    now = {own.index[position]: day for position, day in simulate.order_days(fridays, own).items()}
+    assert now == before, "the order days of the Friday decisions changed"
+
+
 def check_buy_and_hold(result, data):
     """Checks the simulation with a formula that can be computed by hand.
 
@@ -197,8 +229,11 @@ def main():
     # ---- 1) Whole period: strategy against the two benchmarks ----
     first_week = strategy.index[0]
     whole = compare(strategy, data, first_week)
-    whole["Strategy 1.0 (no hold band)"] = simulate.simulate(strategy, data)
+    fridays = every_friday(strategy_weights(prices, {}, weekday="W-FRI"), strategy)
+    whole["Strategy 1.1 (every Friday)"] = simulate.simulate(fridays, data, band=config.HOLD_BAND)
+    whole["Strategy 1.0 (every Friday, no hold band)"] = simulate.simulate(fridays, data)
     whole_metrics = {name: simulate.metrics(result) for name, result in whole.items()}
+    check_order_days(data)
     checks = {
         "buy_and_hold_formula_difference": check_buy_and_hold(whole["Equal weights, buy and hold"], data),
         "future_data_difference": check_no_future_data(prices),
@@ -222,12 +257,29 @@ def main():
     # ---- 3) Sensitivity: every setting over the whole period ----
     sensitivity = []
     for settings in GRID + ONE_AT_A_TIME:
-        result = simulate.simulate(strategy_weights(prices, settings).loc[first_week:], data, band=config.HOLD_BAND)
+        weights = strategy_weights(prices, settings).loc[first_week:]
+        with use_settings(settings):  # the hold rule reads the limits too
+            result = simulate.simulate(weights, data, band=config.HOLD_BAND)
         sensitivity.append({"setting": label(settings), "default": settings == DEFAULT, **simulate.metrics(result)})
     for band in BANDS:
-        name = "Hold band 0 points (version 1.0)" if band == 0 else f"Hold band {band * 100:.0f} point{'s' if band != 0.01 else ''}"
+        name = f"Hold band {band * 100:.0f} point{'s' if band != 0.01 else ''}"
         result = simulate.simulate(strategy, data, band=band)
         sensitivity.append({"setting": name, "default": False, **simulate.metrics(result)})
+    # The decision schedule: the same weights and the same start, decided on other days
+    schedule = "Decision schedule: "
+    sensitivity.append({"setting": schedule + "every Friday (version 1.1)", "default": False, **whole_metrics["Strategy 1.1 (every Friday)"]})
+    sensitivity.append({
+        "setting": schedule + "every Friday, no hold band (version 1.0)", "default": False,
+        **whole_metrics["Strategy 1.0 (every Friday, no hold band)"],
+    })
+    for weeks, name in [
+        (1, "every Monday"),
+        (2, "every two weeks, with a check in between (version 1.2)"),
+        (4, "every four weeks, with checks in between"),
+    ]:
+        with use_settings({"FULL_DECISION_EVERY": weeks}):
+            result = simulate.simulate(strategy, data, band=config.HOLD_BAND)
+        sensitivity.append({"setting": schedule + name, "default": weeks == config.FULL_DECISION_EVERY, **simulate.metrics(result)})
     for name, commission, fx_cost in [("No costs", 0.0, 0.0), ("Double costs", 2 * config.COMMISSION, 2 * config.FX_COST)]:
         result = simulate.simulate(strategy, data, commission=commission, fx_cost=fx_cost, band=config.HOLD_BAND)
         sensitivity.append({"setting": name, "default": False, **simulate.metrics(result)})

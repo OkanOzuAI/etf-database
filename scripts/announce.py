@@ -1,6 +1,6 @@
 """Step 6 - Weekly announcements of the competition (Phase 5).
 
-Every weekly decision is published on the site the morning after the Friday it was made.
+Every weekly decision is published on the site the day after its decision day, before its orders.
 This script keeps a copy of each decision as it was first announced, in archive/announcements/:
 one JSON file and one Markdown file per decision day. It also keeps the prices the decision
 was made with, in archive/data/<decision day>/ (one CSV per instrument, in the format of
@@ -26,8 +26,12 @@ CASH = "CASH"
 
 
 def order_day(decision_day):
-    """The first weekday after a Friday decision: the day the orders are given (normally Monday)."""
-    return (pd.Timestamp(decision_day) + pd.offsets.BDay(1)).strftime("%Y-%m-%d")
+    """The first weekday, ORDER_DELAY_DAYS after the decision or later: the day the orders are given.
+
+    A Monday decision has its orders on Wednesday; the Friday decisions had them on Monday.
+    """
+    day = pd.Timestamp(decision_day) + pd.Timedelta(days=config.ORDER_DELAY_DAYS)
+    return pd.offsets.BDay().rollforward(day).strftime("%Y-%m-%d")
 
 
 def explain(portfolio, previous):
@@ -59,8 +63,7 @@ def explain(portfolio, previous):
 
 
 def decision_changes(decision):
-    """The trades of a version 1.1 decision: what is bought, sold or kept, and why."""
-    band = decision["hold_band"] * 100
+    """The trades of a decision since version 1.1: what is bought, sold or kept, and why."""
     lines = []
     for row in decision["rows"]:
         move = f"{row['current']:.2f}% -> {row['weight']:.2f}% (target {row['target']:.2f}%)"
@@ -69,14 +72,25 @@ def decision_changes(decision):
         elif row["action"] in ("BUY", "SELL"):
             lines.append(f"{row['action']} {row['symbol']}: {move}")
         elif row["action"] == "KEEP":
-            lines.append(f"KEEP {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, closer than {band:g} points)")
+            lines.append(f"KEEP {row['symbol']} at {row['current']:.2f}% (target {row['target']:.2f}%, {row['reason']})")
     return lines
+
+
+def week_note(decision):
+    """What kind of week this is: too late for trades, a check week, or a full decision."""
+    if decision["late"]:
+        return " This decision was not published before its order day, so it has no trades: the holdings stay as they are."
+    if not decision["check_week"]:
+        return ""
+    if any(row["action"] in ("BUY", "SELL") for row in decision["rows"]):
+        return " Check week: the trend of a held fund ended or a limit was broken, so the full decision is made this week."
+    return " Check week: no held fund lost its uptrend and no limit is broken, so every fund is kept."
 
 
 def announcement(portfolio, submitted_at, commit=None, decision=None):
     """Builds the announcement of the decision in portfolio.json (the format asked for in Phase 5).
 
-    decision: the content of decision.json (version 1.1). It adds the current weight, the target
+    decision: the content of decision.json (since version 1.1). It adds the current weight, the target
     and the action (BUY, SELL or KEEP) of every fund; the announced weight is the weight after
     the trades. Without it (version 1.0) the announced weights are the targets.
     """
@@ -91,6 +105,7 @@ def announcement(portfolio, submitted_at, commit=None, decision=None):
         explanation = explain(portfolio, previous)
         explanation["signals"] += (
             f" Keep rule: a fund closer than {decision['hold_band'] * 100:g} percentage points to its target is kept, not traded."
+            + week_note(decision)
         )
         explanation["changes"] = decision_changes(decision)
         return {
@@ -148,7 +163,7 @@ def to_markdown(item):
         "| Holding | Market or currency | Weight |",
         "|---|---|---:|",
     ]
-    if "hold_band" in item:  # version 1.1: also the current weight, the target and the action
+    if "hold_band" in item:  # since version 1.1: also the current weight, the target and the action
         lines[-2:] = ["| Holding | Market or currency | Current | Target | Action | Weight |", "|---|---|---:|---:|---|---:|"]
         lines += [
             f"| {row['symbol']} ({row['name']}) | {row['market']} | {row['current']:.2f}% | {row['target']:.2f}% | {row['action']} | {row['weight']:.2f}% |"

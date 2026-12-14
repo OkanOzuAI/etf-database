@@ -33,6 +33,14 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
   const marketNames = [...new Set(holdings.map((item) => item.market))];
   const markets: Part[] = marketNames.map((name, i) => ({ key: name, label: name, color: MARKET_COLORS[i] }));
   const held = decision.rows.filter((row) => row.weight > 0); // funds in the announced portfolio
+  const next = decision.next_decision;
+  const isFriday = new Date(decision.decision_day).getUTCDay() === 5; // made with the schedule before version 1.2
+
+  // ---- Trend watch: are the held funds still rising with the latest prices? ----
+  const { as_of: watchDay, ended } = decision.trend_watch;
+  let watchText = held.every((row) => row.uptrend) ? "all held funds are still rising." : "no held fund has lost its uptrend.";
+  if (ended.length > 0)
+    watchText = `the trend of ${ended.join(", ")} ended. This will be checked on Monday, ${formatDate(next.day)}.`;
 
   return (
     <div className="space-y-6">
@@ -42,13 +50,23 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
           A weekly portfolio of Turkish funds and US ETFs
         </h1>
         <p className="mt-3 max-w-3xl text-ink-2 sm:text-lg">
-          {`Every Friday a price-based algorithm decides which share of the portfolio goes to each of the ${holdings.length} funds below. A fund gets a weight only while its price is in an uptrend, and calmer funds get more. No fund can be more than ${formatRate(settings.max_weight)} of the portfolio, and each market keeps at least ${formatRate(settings.min_market_weight)}.`}
+          {`A price-based algorithm decides which share of the portfolio goes to each of the ${holdings.length} funds below. Every second Monday it makes a full decision; on the Monday in between it only checks the trends and the limits. Orders are given on Wednesday. A fund gets a weight only while its price is in an uptrend, and calmer funds get more. No fund can be more than ${formatRate(settings.max_weight)} of the portfolio, and each market keeps at least ${formatRate(settings.min_market_weight)}.`}
         </p>
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
           <span>Decision day: {formatDate(portfolio.decision_day)}</span>
-          <span>Applies from the next trading day</span>
+          <span>Orders on {formatDate(decision.orders_on)}</span>
+          <span>{`Next decision: ${formatDate(next.day)} (${next.check_week ? "check" : "full decision"}), orders on ${formatDate(next.orders_on)}`}</span>
           <span>Algorithm version {decision.version}</span>
           <span>Last update: {formatDateTime(portfolio.updated_at)}</span>
+        </p>
+        {isFriday && (
+          <p className="mt-2 max-w-3xl text-sm text-ink-2">
+            This decision still has the old schedule, with decisions on Fridays. The Monday schedule starts with the next decision.
+          </p>
+        )}
+        <p className="mt-3 max-w-3xl rounded-xl bg-track px-3 py-2 text-sm">
+          <span className="font-semibold">Trend watch </span>
+          {`(prices until ${formatDate(watchDay)}): ${watchText} This is information only, not a trade.`}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button
@@ -199,7 +217,7 @@ export default function PortfolioView({ portfolio, decision, onOpenSymbol, onOpe
       {/* ---- What the numbers mean and what they do not include ---- */}
       <Card title="How to read this page">
         <ul className="list-disc space-y-2 pl-5 text-sm">
-          <li>{"The weights are targets for the week after the decision day. They are computed from prices only; no later price can enter a decision."}</li>
+          <li>{"The target weights are computed from the prices until the decision day only; no later price can enter a decision."}</li>
           <li>{`The portfolio is reported in Turkish lira. One US dollar was ${formatNumber(portfolio.usdtry, 4)} lira on the decision day. This rate is used to value US holdings in lira; it is not a signal.`}</li>
           <li>{"Real holdings can differ from the targets, because orders are filled later at other prices, payments take one or two days, and trading has costs. These effects are not simulated on this page."}</li>
           <li>{"This is homework for a course, not investment advice."}</li>

@@ -99,7 +99,7 @@ export default function Method({ params, settings, band }: Props) {
             },
             {
               name: "Trade or keep",
-              rule: "A small trade costs more than it is worth. Smaller trades are made only to keep a market at its minimum or to invest the money of a sale.",
+              rule: "A small trade costs more than it is worth. Smaller trades are made only to keep a market at its minimum or to invest the money of a sale. Between two full decisions we only check.",
               result: (
                 <Formula>
                   {`trade if |target − current| ≥ ${band * 100} points,`}
@@ -140,8 +140,10 @@ export default function Method({ params, settings, band }: Props) {
         </Section>
 
         <div className="md:col-span-2">
-          <Section title="Portfolio: the weekly decision (scripts/portfolio.py)">
-            <li>{"Every Friday the algorithm uses the prices up to that day. The new weights apply from the next trading day. Later prices cannot enter a decision."}</li>
+          <Section title="Portfolio: decisions and rules (scripts/portfolio.py)">
+            <li>{"Every second Monday the algorithm makes a full decision with the prices up to that day. On the Monday in between it only checks: every fund is kept, unless the trend of a held fund ended, a fund is above its limit or a market is below its minimum; then the full decision is made in that week. Later prices cannot enter a decision."}</li>
+            <li>{"A decision is published on Tuesday and its orders are given on Wednesday, so a payment that takes two business days arrives on Friday. If a decision is published too late for its orders, nothing is traded and the holdings stay."}</li>
+            <li>{"Until December 11, 2026 (versions 1.0 and 1.1) a decision was made every Friday and its orders were given on Monday. The new schedule was not chosen for a higher return: it avoids the weekend between the decision and the orders, and it makes fewer decisions."}</li>
             <li>{`Only price signals are used. Trend: a fund is in an uptrend if SMA${settings.sma_short} is above SMA${settings.sma_long}. Volatility: the standard deviation of the last ${settings.vol_window} daily returns, as a yearly value. Both are computed in the fund's own currency.`}</li>
             <li>{`A fund in an uptrend gets a weight in proportion to 1 / volatility, so calmer funds get more. A volatility below ${formatRate(settings.vol_floor)} is counted as ${formatRate(settings.vol_floor)}. A fund that is not in an uptrend gets no weight.`}</li>
             <li>{`No fund can be more than ${maxWeight} of the portfolio. The part above ${maxWeight} goes to the other holdings.`}</li>

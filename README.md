@@ -140,6 +140,8 @@ Our main algorithm is **Trend + Calm (trend-filtered inverse-volatility allocati
 
 Only price signals are used. Buy and hold is not our algorithm; it is one of the two benchmarks the project asks for.
 
+**When we decide (version 1.2, from December 21, 2026).** The decision uses the prices up to Monday, is published on Tuesday, and its orders are given on Wednesday. Every second Monday is a full decision. On the Monday in between we only check: every fund is kept, unless the trend of a held fund ended or a limit is broken. Until December 11, 2026 a decision was made every Friday. The change was not made for a higher return (the history shows almost no difference): it avoids the weekend between the decision and the orders, lets payments settle inside the week, and makes fewer decisions. All versions are in [`docs/competition.md`](docs/competition.md).
+
 | Rule | Value |
 |---|---|
 | Signals | trend (50-day average above 200-day average) and volatility (last 63 daily returns), in the instrument's own currency |
@@ -152,7 +154,7 @@ Only price signals are used. Buy and hold is not our algorithm; it is one of the
 | Reporting currency | Turkish lira; the USD/TRY rate is used for valuing only, not as a signal |
 
 - The allocation is our own code (`allocate`, `cap_weights` and `fill_market` in `scripts/portfolio.py`); no portfolio or trading library is used.
-- A decision uses only the prices up to its day, and the weights apply from the next trading day. The notebook tests this: it deletes all prices after a decision day, runs the algorithm again and gets exactly the same weights.
+- A decision uses only the prices up to its day, and its orders are given two days later or after that. The notebook tests this: it deletes all prices after a decision day, runs the algorithm again and gets exactly the same weights.
 - `check_rules` stops the pipeline if any weekly decision breaks a rule.
 - The pseudocode, the reasons for the limits, the complexity (close to linear in the number of instruments and in the number of days) and the known limits are in [`docs/portfolio_rules.md`](docs/portfolio_rules.md).
 
@@ -170,10 +172,12 @@ The trend signal is also tested on every instrument alone (`scripts/backtest.py`
 `scripts/validation.py` simulates the strategy and two benchmarks with the same rules (`scripts/simulate.py`):
 
 - **Benchmarks:** equal weights in all 20 instruments, rebalanced every week (50% Türkiye / 50% United States after every rebalance), and equal weights bought once and then held (the market shares drift with the prices).
-- **Same conditions:** 10,000 lira at the start, reporting in lira, orders on the trading day after the decision at that day's closing price, settlement days of every instrument, 0.1% commission on every trade and 0.2% exchange cost on every US trade, cash without interest.
+- **Same conditions:** 10,000 lira at the start, reporting in lira, orders at the closing price of the order day (Monday after a Friday decision, Wednesday after a Monday decision), settlement days of every instrument, 0.1% commission on every trade and 0.2% exchange cost on every US trade, cash without interest.
 - **Rolling validation:** a setting (trend and volatility windows) is chosen on the last 52 weeks with the data known at that time, used for the next 26 weeks, and the windows move forward. No random splits.
-- **Sensitivity:** the strategy with 16 other settings and cost levels.
+- **Sensitivity:** the strategy with other settings, hold bands, decision schedules and cost levels.
 - **Checks:** the buy-and-hold value is compared with a formula that can be checked by hand, and the values do not change when later prices are removed.
+
+The site and `validation.json` always show the current version over the whole history; `docs/validation.md` keeps the Phase 3 results of version 1.0 and compares the decision schedules.
 
 The method, all tables and the discussion of the weaknesses are in [`docs/validation.md`](docs/validation.md). These results are development and validation evidence, not an untouched final test: the real-time competition is the test on new data.
 
@@ -227,7 +231,7 @@ The page opens at `http://localhost:3000`. For the production version run `npm r
 
 ## Automatic update
 
-`.github/workflows/update-data.yml` runs `python run_all.py` every day at 01:30 UTC and commits the changed JSON files and, after a Friday, the new weekly announcement in `archive/`. The repository is connected to Vercel, so every commit publishes the site again. If anything cannot be downloaded, `run_all.py` ends with an error code and nothing is committed that day, so the site keeps the data of the day before.
+`.github/workflows/update-data.yml` runs `python run_all.py` every day at 01:30 UTC and commits the changed JSON files and, after a decision day (Monday), the new weekly announcement in `archive/`. On Tuesdays it runs again at 06:30 UTC, because the decision must be published before its orders on Wednesday; two runs never overlap. The repository is connected to Vercel, so every commit publishes the site again. If anything cannot be downloaded, `run_all.py` ends with an error code and nothing is committed that day, so the site keeps the data of the day before.
 
 From GitHub's servers a TEFAS request that comes soon after another one gets no answer. So the workflow waits about two minutes between TEFAS requests (the setting `TEFAS_SLEEP_SECONDS`), and one run takes about 25 minutes. If TEFAS still drops a request, the script waits just as long before it tries again, and a fund that still fails is tried once more at the end of the download. On a home connection the normal pause of 11 seconds is enough.
 
@@ -266,7 +270,7 @@ The results of Phases 1 and 2 use prices until October 9, 2026, the results of P
 - Cash was never used, so the cash rule has not been tested by the data.
 - These results describe weights only. They do not show whether the portfolio earns more than a simple one. Phase 3 (below) compares it with two equal-weight benchmarks, with trading costs and with the real trading rules of each instrument.
 
-**Phase 3: against the benchmarks** (August 29, 2022 to November 5, 2026, 10,000 lira, after costs)
+**Phase 3: against the benchmarks** (version 1.0, August 29, 2022 to November 5, 2026, 10,000 lira, after costs)
 
 | | Strategy | Equal weights, weekly | Equal weights, buy and hold |
 |---|---:|---:|---:|
