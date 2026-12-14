@@ -8,7 +8,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ETF & Fund Portfolio",
   description:
-    "Course project: a price-based algorithm that builds one weekly portfolio from Turkish funds and US-listed ETFs. Not investment advice.",
+    "Course project: a price-based algorithm that builds one portfolio from Turkish funds and US-listed ETFs. Not investment advice.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

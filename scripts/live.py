@@ -99,6 +99,46 @@ def contributions(result, data):
     return parts
 
 
+def trade_effects(announced, holds, data):
+    """Did the trades of each decision help?
+
+    For every announced decision the portfolio is compared with the same portfolio without the
+    trades of that decision, from its order day until the day before the next order day, after
+    costs. The first decision is left out: it is the first purchase, so there is nothing to
+    compare it with. A decision without an order day in the data is left out too.
+    """
+    own = data["own"]
+    order_dates = sorted(own.index[position] for position in simulate.order_days(announced.index, own))
+    effects = []
+    for k in range(1, len(order_dates)):
+        order = order_dates[k]
+        end = order_dates[k + 1] - pd.Timedelta(days=1) if k + 1 < len(order_dates) else own.index[-1]
+        weights, kept = announced.iloc[: k + 1], holds.iloc[: k + 1].astype(bool)
+        no_trades = kept.copy()
+        no_trades.iloc[k] = True  # every fund is kept in this decision
+        traded = simulate.simulate(weights, data, holds=kept)
+        untraded = simulate.simulate(weights, data, holds=no_trades)
+
+        before = traded["value"].loc[: order - pd.Timedelta(days=1)].iloc[-1]  # the same for both
+        with_trades = traded["value"].loc[:end].iloc[-1] / before - 1
+        without_trades = untraded["value"].loc[:end].iloc[-1] / before - 1
+
+        # Size of every trade on the order day: the announced weight minus the weight held before it
+        held = untraded["held"].loc[order] / untraded["value"].loc[order]
+        points = ((announced.iloc[k][simulate.SYMBOLS] - held) * 100).where(~kept.iloc[k], 0).astype(float).round(2)
+        points = points[points != 0].sort_values(ascending=False, kind="stable")
+        effects.append({
+            "decision_day": announced.index[k].strftime("%Y-%m-%d"),
+            "orders_on": order.strftime("%Y-%m-%d"),
+            "until": traded["value"].loc[:end].index[-1].strftime("%Y-%m-%d"),
+            "trades": [{"symbol": symbol, "points": float(value)} for symbol, value in points.items()],
+            "with_trades_pct": round(float(with_trades * 100), 2),
+            "without_trades_pct": round(float(without_trades * 100), 2),
+            "difference_points": round(float((with_trades - without_trades) * 100), 2),
+        })
+    return effects
+
+
 def historical_weeks():
     """Weekly returns of the strategy and the weekly benchmark in the historical validation (percent)."""
     values = backtest.json.loads((config.OUTPUT_DIR / "validation.json").read_text())["whole_period_values"]
@@ -172,6 +212,7 @@ def main():
                 for name, result in results.items()
             },
             "weeks": weeks,
+            "trade_effects": trade_effects(announced, holds, data),
             "contributions": {name: contributions(results[name], data) for name in [STRATEGY, WEEKLY, HOLD]},
             "historical_reference": reference,
         },

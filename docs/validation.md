@@ -159,6 +159,20 @@ The strategy with other settings over the whole period (same start, capital and 
 - In the same period both benchmarks returned more in total: 379.16% (weekly) and 364.42% (buy and hold) against 361.93% for version 1.2. The strategy was calmer: a maximum drawdown of −6.04% against −10.34% and −16.01%.
 - In the rolling validation the walk-forward strategy is now a little ahead of the fixed setting (182.40% against 177.91%), in section 4 it was behind. The sign changes with the version and the period, so seven windows cannot show that choosing the setting helps or hurts.
 
+### Recent windows
+
+The Live view and the Validation view show the last 3, 6 and 12 months (13, 26 and 52 weeks) of the historical simulation of the current version, next to the two benchmarks: the total return, and the maximum drawdown inside the window (`recent_windows` in `validation.json`, which also has the yearly volatility). With the prices until December 11, 2026:
+
+| Window | Strategy 1.2 | Equal weights, weekly | Equal weights, buy and hold |
+|---|---:|---:|---:|
+| 3 months, from September 11, 2026 | −1.95% (drawdown −4.41%) | −7.59% (−9.83%) | −9.59% (−12.11%) |
+| 6 months, from June 12, 2026 | 4.40% (−4.41%) | −1.81% (−10.22%) | −4.46% (−12.86%) |
+| 12 months, from December 12, 2025 | 23.05% (−5.73%) | 16.02% (−10.22%) | 11.37% (−12.86%) |
+
+- A window is defined only by its length and always ends with the last price. No start date was chosen, and the numbers move with every update.
+- They are computed from weekly values, so a drawdown inside a week is not seen.
+- **This is a historical simulation on past prices with the fixed setting. It is not the live competition, and the setting was chosen on the same history.** The live results start on November 16, 2026 and are only in `live.json`. The three windows also overlap, so they are not three independent tests. Over the whole period the strategy did not earn more than both benchmarks (the table above).
+
 ## 6. Weaknesses and possible improvements
 
 **Weaknesses**

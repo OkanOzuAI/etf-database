@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatRate } from "@/lib/format";
 import type { SensitivityRow, Validation, ValidationMetrics } from "@/lib/types";
 import Card from "./Card";
+import RecentWindows from "./RecentWindows";
 import StatTile from "./StatTile";
 import { ColorKey, HeadCell, PercentCell, RowHead, Table, ValueCell } from "./TableParts";
 import ValueChart from "./ValueChart";
@@ -221,6 +222,8 @@ export default function ValidationView({ validation }: { validation: Validation 
           ]}
         />
       </Card>
+
+      <RecentWindows validation={validation} />
 
       {/* ---- Parameter sensitivity ---- */}
       <Card

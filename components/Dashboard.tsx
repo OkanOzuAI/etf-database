@@ -100,7 +100,7 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
   const [selected, setSelected] = useState(symbols[0].symbol); // Details: the chosen symbol
   const [previous, setPrevious] = useState(selected); // Details: the symbol shown before the chosen one
   const [files, setFiles] = useState<SymbolFiles>({}); // loaded <SYMBOL>.json files, kept in memory
-  const [validation, setValidation] = useState<Validation | null>(null); // validation.json, loaded when its view opens
+  const [validation, setValidation] = useState<Validation | null>(null); // validation.json, loaded when a view that shows it opens
   const [live, setLive] = useState<Live | null>(null); // live.json, loaded when its view opens
   const [failed, setFailed] = useState(false); // could a file not be loaded?
   const requested = useRef(new Set<string>()); // symbols whose file was already requested
@@ -120,9 +120,9 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
     }
   }, [view, slots, selected]);
 
-  // ---- Load validation.json the first time the Validation view opens ----
+  // ---- Load validation.json the first time the Validation or the Live view opens ----
   useEffect(() => {
-    if (view !== "validation" || requested.current.has("validation.json")) return;
+    if ((view !== "validation" && view !== "live") || requested.current.has("validation.json")) return;
     requested.current.add("validation.json");
     loadJson<Validation>("/data/validation.json")
       .then(setValidation)
@@ -186,7 +186,7 @@ function Site({ summary, portfolio, decision }: { summary: Summary; portfolio: P
             }}
           />
         )}
-        {!failed && view === "live" && (live ? <LiveView live={live} /> : <p>Loading data…</p>)}
+        {!failed && view === "live" && (live ? <LiveView live={live} validation={validation} /> : <p>Loading data…</p>)}
         {!failed && view === "validation" && (validation ? <ValidationView validation={validation} /> : <p>Loading data…</p>)}
         {!failed && view === "overview" && (
           <Overview
