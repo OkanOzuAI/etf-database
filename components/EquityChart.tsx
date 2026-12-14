@@ -7,10 +7,10 @@ import { dateTicks, Legend, MoneyTooltip, roundTicks } from "./ChartParts";
 import type { LineSeries } from "./ChartParts";
 
 // ---- Series ----
-// Buy & Hold has the colour of the price line in the price chart (it is the symbol itself).
+// Always invested has the colour of the price line in the price chart (it is the symbol itself).
 const SERIES: LineSeries[] = [
   { key: "strategy", label: "Strategy", color: "var(--series-2)" },
-  { key: "buy_hold", label: "Buy & Hold", color: "var(--series-1)" },
+  { key: "buy_hold", label: "Always invested", color: "var(--series-1)" },
 ];
 
 type Props = {
@@ -19,7 +19,7 @@ type Props = {
   params: Params;
 };
 
-// Portfolio value chart: the strategy and Buy & Hold in one chart, on one money axis.
+// Portfolio value chart: the strategy and Always invested in one chart, on one money axis.
 export default function EquityChart({ rows, currency, params }: Props) {
   // Both portfolios start again with the starting capital on the first day of the range.
   const data = rebasePortfolios(rows, params.initial_capital);
@@ -30,14 +30,14 @@ export default function EquityChart({ rows, currency, params }: Props) {
 
   return (
     <Card
-      title="Portfolio value: Strategy and Buy & Hold"
+      title="Portfolio value: Strategy and Always invested"
       description={`Both portfolios are rebased to ${formatMoney(params.initial_capital, currency, 0)} on ${formatDate(rows[0].date)}, the first day of the selected range. For the full period this is the original backtest.`}
     >
       <Legend items={SERIES} />
 
       <LineChart
         responsive
-        aria-label="Portfolio value chart: Strategy and Buy & Hold"
+        aria-label="Portfolio value chart: Strategy and Always invested"
         className="h-72 w-full text-xs tabular-nums sm:h-96"
         data={data}
         margin={{ top: 8, right: 8, bottom: 0, left: 0 }}

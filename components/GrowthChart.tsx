@@ -10,7 +10,7 @@ import { dateTicks, Legend, logTicks, roundTicks, TooltipBox } from "./ChartPart
 type Props = {
   picked: PickedSymbol[];
   mode: Mode;
-  modeName: string; // "Buy & Hold" or "SMA strategy"
+  modeName: string; // "Always invested" or "SMA strategy"
 };
 
 // Overlay chart "Growth of 100": one line per picked symbol on one y axis.

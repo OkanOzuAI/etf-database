@@ -168,7 +168,7 @@ export default function Method({ params, settings, band }: Props) {
           <li>{`If the ${short}-day average (SMA${short}) is above the ${long}-day average (SMA${long}), the strategy holds the fund; otherwise it stays in cash.`}</li>
           <li>{"The signal is shifted by one day: today's position is decided by the signal at yesterday's close. This avoids look-ahead bias."}</li>
           <li>{`A ${formatRate(params.commission)} commission is paid on every buy and sell.`}</li>
-          <li>{"Benchmark: Buy & Hold, which buys on the first day and holds until the last day."}</li>
+          <li>{"It is compared with \"Always invested\": buy the fund on the first day and hold it until the last day."}</li>
         </Section>
 
         <Section title="Signal label">
@@ -183,7 +183,7 @@ export default function Method({ params, settings, band }: Props) {
             <li>{"All calculations use the adjusted close (for US ETFs it includes dividends and splits). A trade is made at the closing price of the day the signal appears; returns start on the next trading day."}</li>
             <li>{"This is a simplification: an order for a mutual fund is filled at the next fund price, and an ETF order after the close is filled on the next trading day. So the test of one fund is a first look at the signal and not a simulation of real trading."}</li>
             <li>{"Bid-ask spread, slippage and taxes are ignored; cash earns no interest."}</li>
-            <li>{`Until SMA${long} exists (the first ${long} trading days) the strategy stays in cash, while Buy & Hold is invested from day one.`}</li>
+            <li>{`Until SMA${long} exists (the first ${long} trading days) the strategy stays in cash, while "Always invested" holds the fund from day one.`}</li>
             <li>{"Buy and sell markers on the price chart show the day the signal appeared."}</li>
             <li>{"The Sharpe ratio uses a risk-free rate of 0. In the test of one fund a year is counted as 252 trading days. The Validation view counts the days with a value per year instead (about 260), because the portfolio is valued on every day on which one of the two markets is open."}</li>
             <li>{`Turkish funds have ${params.tefas_months / 12} years of data. Their numbers cover only these years, and a comparison starts on the first day that every picked symbol has data.`}</li>

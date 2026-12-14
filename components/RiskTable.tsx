@@ -6,7 +6,7 @@ import { HeadCell, PercentCell, PickedName, Table, ValueCell } from "./TablePart
 type Props = {
   picked: PickedSymbol[];
   mode: Mode;
-  modeName: string; // "Buy & Hold" or "SMA strategy"
+  modeName: string; // "Always invested" or "SMA strategy"
   dataRange: DateRange; // first and last day of the data
   params: Params;
 };
@@ -34,7 +34,7 @@ export default function RiskTable({ picked, mode, modeName, dataRange, params }:
         </thead>
         <tbody>
           {picked.map((item) => {
-            const metrics = item.info[mode]; // the metrics of the strategy or of Buy & Hold
+            const metrics = item.info[mode]; // the metrics of the strategy or of Always invested
             return (
               <tr key={item.info.symbol} className="border-b border-line">
                 <PickedName item={item} withName />

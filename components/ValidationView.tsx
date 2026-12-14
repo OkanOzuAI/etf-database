@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatRate } from "@/lib/format";
-import type { SensitivityRow, Validation, ValidationMetrics } from "@/lib/types";
+import type { Extension, SensitivityRow, Validation, ValidationMetrics } from "@/lib/types";
 import Card from "./Card";
+import ExtensionSection from "./ExtensionSection";
 import RecentWindows from "./RecentWindows";
 import StatTile from "./StatTile";
 import { ColorKey, HeadCell, PercentCell, RowHead, Table, ValueCell } from "./TableParts";
@@ -70,8 +71,9 @@ function difference(value: number): string {
 }
 
 // Validation view (Phase 3): the strategy against two benchmarks, the rolling validation,
-// the parameter sensitivity and the checks. All numbers come from validation.json.
-export default function ValidationView({ validation }: { validation: Validation }) {
+// the parameter sensitivity and the checks. All numbers come from validation.json, those of
+// the Phase 4 section from extension.json.
+export default function ValidationView({ validation, extension }: { validation: Validation; extension: Extension }) {
   const { assumptions, whole_period: whole, rolling, sensitivity, money_market: moneyMarket, checks } = validation;
   const strategy = whole[STRATEGY.key];
   const weekly = whole[WEEKLY.key];
@@ -248,6 +250,8 @@ export default function ValidationView({ validation }: { validation: Validation 
           ]}
         />
       </Card>
+
+      <ExtensionSection extension={extension} />
 
       {/* ---- Rules of the simulation, checks and weaknesses ---- */}
       <div className="grid gap-6 md:grid-cols-2">

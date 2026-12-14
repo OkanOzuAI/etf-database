@@ -12,7 +12,7 @@ import YearlyCompare from "./YearlyCompare";
 
 // ---- The two portfolios that can be compared ----
 const MODES: { value: Mode; label: string }[] = [
-  { value: "buy_hold", label: "Buy & Hold" },
+  { value: "buy_hold", label: "Always invested" },
   { value: "strategy", label: "SMA strategy" },
 ];
 
@@ -31,7 +31,7 @@ type Props = {
 // Compare view: several symbols in one chart and in the same tables.
 export default function Compare(props: Props) {
   const { summary, files, slots, onToggle, mode, onModeChange, range, dataRange, onRangeChange } = props;
-  const modeName = mode === "strategy" ? "SMA strategy" : "Buy & Hold";
+  const modeName = mode === "strategy" ? "SMA strategy" : "Always invested";
 
   // ---- The range in use ----
   // A symbol whose data starts later has no data at the start of a long range. The range in

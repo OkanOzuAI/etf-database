@@ -22,7 +22,7 @@ export default function YearlyCompare({ picked, mode, dataRange }: Props) {
   // ---- Rows: one per year ----
   const byYear = new Map<string, YearRow>();
   for (const item of picked) {
-    // Buy & Hold mode: price returns of the symbol. SMA strategy mode: returns of the strategy.
+    // Always invested mode: price returns of the symbol. SMA strategy mode: returns of the strategy.
     const points = mode === "strategy" ? item.data.strategy_yearly : item.data.returns.yearly;
     for (const point of points) {
       const row = byYear.get(point.date) ?? { year: point.date, values: {} };
