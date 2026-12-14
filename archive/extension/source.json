@@ -1,0 +1,7 @@
+{
+  "downloaded_at": "2026-12-14T22:17:12Z",
+  "files": {
+    "TR.csv": "https://stats.bis.org/api/v1/data/WS_CBPOL/D.TR/all?startPeriod=2021-09-01&format=csv",
+    "US.csv": "https://stats.bis.org/api/v1/data/WS_CBPOL/D.US/all?startPeriod=2021-09-01&format=csv"
+  }
+}
