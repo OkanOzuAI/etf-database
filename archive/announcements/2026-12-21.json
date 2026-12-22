@@ -1,0 +1,148 @@
+{
+  "developer": "OkanOzuAI",
+  "submitted_at": "2026-12-22T08:04:40Z",
+  "published_on": "https://etf-database.vercel.app",
+  "commit": null,
+  "decision_day": "2026-12-21",
+  "data_until": {
+    "United States": "2026-12-21",
+    "Türkiye": "2026-12-21"
+  },
+  "algorithm_version": "1.2 (price only, two-week schedule)",
+  "settings": {
+    "sma_short": 50,
+    "sma_long": 200,
+    "vol_window": 63,
+    "vol_floor": 0.1,
+    "max_weight": 0.2,
+    "min_market_weight": 0.2
+  },
+  "effective_window": {
+    "orders_on": "2026-12-23",
+    "until": "the orders of the next weekly decision"
+  },
+  "report_currency": "TRY",
+  "usdtry": 51.3191,
+  "allocation": [
+    {
+      "symbol": "SPY",
+      "name": "S&P 500",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 7.68,
+      "target": 7.44,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 7.68
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 8.72,
+      "target": 12.56,
+      "action": "BUY",
+      "reason": "2 points or more from the target",
+      "weight": 12.56
+    },
+    {
+      "symbol": "FUS",
+      "name": "US dollar Treasury bills (QNB)",
+      "type": "ETF",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.18,
+      "target": 15.67,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 15.18
+    },
+    {
+      "symbol": "AFA",
+      "name": "US stocks (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 8.4,
+      "target": 7.81,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 8.4
+    },
+    {
+      "symbol": "TI6",
+      "name": "Lira bonds (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.21,
+      "target": 15.67,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 15.21
+    },
+    {
+      "symbol": "AKE",
+      "name": "US dollar Eurobonds (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.19,
+      "target": 15.67,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 15.19
+    },
+    {
+      "symbol": "DLY",
+      "name": "Lira money market (Deniz Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.21,
+      "target": 15.67,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 15.21
+    },
+    {
+      "symbol": "TI7",
+      "name": "Balanced mixed fund (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 9.36,
+      "target": 9.51,
+      "action": "KEEP",
+      "reason": "closer than 2 points",
+      "weight": 9.36
+    }
+  ],
+  "market_totals": {
+    "United States": 20.24,
+    "Türkiye": 78.55
+  },
+  "cash": {
+    "TRY": 1.21,
+    "USD": 0.0
+  },
+  "total": 100.0,
+  "explanation": {
+    "signals": "8 of 20 funds were in an uptrend (50-day average above the 200-day average): SPY, DIA, FUS, AFA, TI6, AKE, DLY, TI7. Not in an uptrend: QQQ, IWM, EFA, EEM, TUR, GLD, SLV, TLT, ZBB, FGA, FGS, TI2. Funds in an uptrend get a weight in proportion to 1 / volatility, at most 20% each, and each market keeps at least 20%. Keep rule: a fund closer than 2 percentage points to its target is kept, not traded.",
+    "changes": [
+      "KEEP SPY at 7.68% (target 7.44%, closer than 2 points)",
+      "SELL QQQ: 5.04% -> 0.00% (target 0.00%), trend ended",
+      "BUY DIA: 8.72% -> 12.56% (target 12.56%), 2 points or more from the target",
+      "KEEP FUS at 15.18% (target 15.67%, closer than 2 points)",
+      "KEEP AFA at 8.40% (target 7.81%, closer than 2 points)",
+      "KEEP TI6 at 15.21% (target 15.67%, closer than 2 points)",
+      "KEEP AKE at 15.19% (target 15.67%, closer than 2 points)",
+      "KEEP DLY at 15.21% (target 15.67%, closer than 2 points)",
+      "KEEP TI7 at 9.36% (target 9.51%, closer than 2 points)"
+    ]
+  },
+  "hold_band": 0.02
+}
