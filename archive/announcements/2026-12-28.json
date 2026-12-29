@@ -1,0 +1,147 @@
+{
+  "developer": "OkanOzuAI",
+  "submitted_at": "2026-12-29T09:02:44Z",
+  "published_on": "https://etf-database.vercel.app",
+  "commit": null,
+  "decision_day": "2026-12-28",
+  "data_until": {
+    "United States": "2026-12-28",
+    "Türkiye": "2026-12-28"
+  },
+  "algorithm_version": "1.2 (price only, two-week schedule)",
+  "settings": {
+    "sma_short": 50,
+    "sma_long": 200,
+    "vol_window": 63,
+    "vol_floor": 0.1,
+    "max_weight": 0.2,
+    "min_market_weight": 0.2
+  },
+  "effective_window": {
+    "orders_on": "2026-12-30",
+    "until": "the orders of the next weekly decision"
+  },
+  "report_currency": "TRY",
+  "usdtry": 51.648,
+  "allocation": [
+    {
+      "symbol": "SPY",
+      "name": "S&P 500",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 7.72,
+      "target": 7.45,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 7.72
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones",
+      "type": "ETF",
+      "market": "United States",
+      "currency": "USD",
+      "current": 12.59,
+      "target": 12.55,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 12.59
+    },
+    {
+      "symbol": "FUS",
+      "name": "US dollar Treasury bills (QNB)",
+      "type": "ETF",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.1,
+      "target": 15.73,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 15.1
+    },
+    {
+      "symbol": "AFA",
+      "name": "US stocks (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 8.57,
+      "target": 7.66,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 8.57
+    },
+    {
+      "symbol": "TI6",
+      "name": "Lira bonds (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.15,
+      "target": 15.73,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 15.15
+    },
+    {
+      "symbol": "AKE",
+      "name": "US dollar Eurobonds (Ak Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.15,
+      "target": 15.72,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 15.15
+    },
+    {
+      "symbol": "DLY",
+      "name": "Lira money market (Deniz Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 15.17,
+      "target": 15.72,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 15.17
+    },
+    {
+      "symbol": "TI7",
+      "name": "Balanced mixed fund (İş Portföy)",
+      "type": "Mutual fund",
+      "market": "Türkiye",
+      "currency": "TRY",
+      "current": 9.3,
+      "target": 9.44,
+      "action": "KEEP",
+      "reason": "check week",
+      "weight": 9.3
+    }
+  ],
+  "market_totals": {
+    "United States": 20.31,
+    "Türkiye": 78.44
+  },
+  "cash": {
+    "TRY": 1.25,
+    "USD": 0.0
+  },
+  "total": 100.0,
+  "explanation": {
+    "signals": "8 of 20 funds were in an uptrend (50-day average above the 200-day average): SPY, DIA, FUS, AFA, TI6, AKE, DLY, TI7. Not in an uptrend: QQQ, IWM, EFA, EEM, TUR, GLD, SLV, TLT, ZBB, FGA, FGS, TI2. Funds in an uptrend get a weight in proportion to 1 / volatility, at most 20% each, and each market keeps at least 20%. Keep rule: a fund closer than 2 percentage points to its target is kept, not traded. Check week: no held fund lost its uptrend and no limit is broken, so every fund is kept.",
+    "changes": [
+      "KEEP SPY at 7.72% (target 7.45%, check week)",
+      "KEEP DIA at 12.59% (target 12.55%, check week)",
+      "KEEP FUS at 15.10% (target 15.73%, check week)",
+      "KEEP AFA at 8.57% (target 7.66%, check week)",
+      "KEEP TI6 at 15.15% (target 15.73%, check week)",
+      "KEEP AKE at 15.15% (target 15.72%, check week)",
+      "KEEP DLY at 15.17% (target 15.72%, check week)",
+      "KEEP TI7 at 9.30% (target 9.44%, check week)"
+    ]
+  },
+  "hold_band": 0.02
+}
